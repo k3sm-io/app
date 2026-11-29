@@ -315,4 +315,13 @@ struct PanelLayoutTests {
         estimated.measured(500)
         #expect(estimated.shown(estimate: 500) == 350)
     }
+
+    @Test("the panel starts below the window buttons' row, level with the tab's header")
+    func panelTopClearsTheWindowButtons() {
+        // The unified title bar's buttons are 14 pt tall, centred in the strip's row.
+        let buttonsBottom = TabStripLayout.height / 2 + 7
+        #expect(PanelLayout.top >= TabStripLayout.height)
+        #expect(PanelLayout.top - buttonsBottom >= PanelLayout.edge)
+        #expect(PanelLayout.top == TabStripLayout.height + TabHeader.topPadding)
+    }
 }

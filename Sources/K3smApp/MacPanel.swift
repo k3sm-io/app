@@ -46,7 +46,7 @@ struct MacPanel: View {
                 Spacer(minLength: 4)
                 stateRow
             }
-                .padding(.top, 44)
+                .padding(.top, CGFloat(PanelLayout.top))
                 .padding(.horizontal, PanelLayout.edge)
             ScrollViewReader { proxy in
                 ScrollView(.vertical) {
