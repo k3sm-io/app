@@ -308,11 +308,6 @@ extension NSScreen {
 }
 
 extension NSWindow {
-    /// The console draws its own top edge: the title bar is transparent and
-    /// the content runs under it, so the traffic lights sit on the panel. It
-    /// is set once, when the window is made: the set-up flow runs inside the
-    /// console's content pane (`ConsolePane.titleBar`), so no pane restyles it.
-    @MainActor
     /// Where the close, minimize and zoom buttons end, in points from the
     /// window's leading edge, or nil when the window has none laid out.
     func standardButtonsEdge() -> Double? {
@@ -324,6 +319,19 @@ extension NSWindow {
         return Double(edge)
     }
 
+    /// The console draws its own top edge: the title bar is transparent and
+    /// the content runs under it, so the traffic lights sit on the panel. It
+    /// is set once, when the window is made: the set-up flow runs inside the
+    /// console's content pane (`ConsolePane.titleBar`), so no pane restyles it.
+    ///
+    /// An empty toolbar in the unified style makes the title bar Safari's
+    /// height, so the system centres the window buttons in a 52 pt row (their
+    /// middle 26 pt from the top, the first 19 pt from the leading edge, on
+    /// macOS 26 and 27), the strip's own height (`TabStripLayout.height`).
+    /// Without it they sit at the top of a 32 pt title bar, above the strip's
+    /// centre line. The toolbar holds no items and draws nothing; clicks in
+    /// the row still reach the strip under it.
+    @MainActor
     func setConsoleChrome(_ titleBar: ConsoleTitleBar) {
         switch titleBar {
         case .transparent:
@@ -331,6 +339,11 @@ extension NSWindow {
             titleVisibility = .hidden
             isMovableByWindowBackground = true
             styleMask.insert(.fullSizeContentView)
+            let toolbar = NSToolbar(identifier: "io.k3sm.app.console.toolbar")
+            toolbar.showsBaselineSeparator = false
+            toolbar.allowsUserCustomization = false
+            self.toolbar = toolbar
+            toolbarStyle = .unified
         }
     }
 }
