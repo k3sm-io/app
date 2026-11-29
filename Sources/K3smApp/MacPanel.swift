@@ -138,7 +138,7 @@ struct MacPanel: View {
                         if node.thisMac { Image(systemName: "desktopcomputer").accessibilityLabel("This Mac") }
                     }
                     .font(.callout).foregroundStyle(.white)
-                    .help([node.name, node.role, node.ready].joined(separator: " · "))
+                    .help(Help.Panel.nodeLine(name: node.name, role: node.role, ready: node.ready))
                 }
             }
             DisclosureGroup("Resource usage") {

@@ -56,6 +56,7 @@ struct NodesSection: View {
             Picker("Status", selection: $readiness) {
                 ForEach(NodeReadinessFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
+            .help(Help.Nodes.statusFilter)
             .controlSize(.small).fixedSize().frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 18).padding(.vertical, 5)
             ColumnHeader(layout: .nodes, columns: columns,
