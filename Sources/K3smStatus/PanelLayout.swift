@@ -107,6 +107,12 @@ public enum PanelLayout {
 
     /// The panel's padding on each side, from its edge to its content.
     public static let edge: Double = 20
+    /// From the panel's top to its wordmark row. The window buttons sit on
+    /// the panel's top corner, centred in the strip's row (`TabStripLayout.height`),
+    /// so the panel starts below that row, as Safari's sidebar does, and at
+    /// the same height as the tab's header beside it (`TabHeader.topPadding`
+    /// under the strip). It was 44 pt, 11 pt under the buttons.
+    public static let top: Double = TabStripLayout.height + TabHeader.topPadding
     /// The panel's horizontal padding, both sides together.
     public static let padding: Double = 2 * edge
     /// The gap between tiles, and between a node row's parts.
