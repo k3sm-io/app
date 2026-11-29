@@ -236,8 +236,8 @@ public enum TabStripLayout {
 
     /// Where the window's close, minimize and zoom buttons end, measured
     /// from the window's leading edge, when the window cannot say: the
-    /// standard buttons under a transparent title bar end before 78 pt.
-    public static let windowButtonsFallback: Double = 78
+    /// standard buttons in the console's unified title bar end at 79 pt.
+    public static let windowButtonsFallback: Double = 80
     /// The farthest a reported button edge is believed; a larger value is a
     /// layout that has not settled, and the fallback is used instead.
     public static let windowButtonsCeiling: Double = 200
