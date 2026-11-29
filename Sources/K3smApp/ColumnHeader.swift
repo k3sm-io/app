@@ -109,7 +109,7 @@ struct ColumnHeader: View {
         HStack(spacing: CGFloat(layout.spacing)) {
             if layout.lead > 0 { Color.clear.frame(width: CGFloat(layout.lead), height: 1) }
             ForEach(layout.leading, id: \.id) { cell($0, widths) }
-            title(layout.flexibleTitle, column: nil).frame(maxWidth: .infinity, alignment: .leading).help(optional: flexibleHelp)
+            title(layout.flexibleTitle, column: nil, help: flexibleHelp).frame(maxWidth: .infinity, alignment: .leading)
             ForEach(layout.trailing, id: \.id) { cell($0, widths) }
         }
         .font(.system(size: 11.5)).foregroundStyle(Palette.dimText)
@@ -119,7 +119,9 @@ struct ColumnHeader: View {
         .padding(.horizontal, 20).padding(.top, 10)
     }
 
-    private func title(_ label: String, column: ColumnID?) -> some View {
+    /// A column's title, a button that sorts by it; its help tag is the
+    /// column's own when it has one, else what clicking it does.
+    private func title(_ label: String, column: ColumnID?, help tag: HelpTag?) -> some View {
         let active = columns.sort[layout.table].flatMap { $0.column == column ? $0.ascending : nil }
         return Button { columns.toggle(layout.table, column: column) } label: {
             HStack(spacing: 2) {
@@ -129,6 +131,7 @@ struct ColumnHeader: View {
             }
         }
         .buttonStyle(.plain)
+        .help(tag ?? Help.Columns.sort)
         .accessibilityValue(Text(verbatim: active.map { $0 ? "Ascending" : "Descending" } ?? "Unsorted"))
     }
 
@@ -136,10 +139,9 @@ struct ColumnHeader: View {
         let leading = column.edge == .leading
         // The handle's centre sits in the middle of the gap beside the column.
         let shift = (CGFloat(layout.spacing) + ColumnHandle.width) / 2
-        return title(column.title, column: column.id)
+        return title(column.title, column: column.id, help: help[column.id])
             .lineLimit(1)
             .frame(width: widths.cg(column.id), alignment: column.alignsTrailing ? .trailing : .leading)
-            .help(optional: help[column.id])
             .overlay(alignment: leading ? .leading : .trailing) {
                 ColumnHandle(table: layout.table, column: column.id, columns: columns)
                     .offset(x: leading ? -shift : shift)

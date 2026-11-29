@@ -92,22 +92,24 @@ private struct WorkloadFilterBar: View {
             Picker("Pods", selection: $model.podPhase) {
                 ForEach(PodPhaseFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
-            choices("Namespace", all: "All namespaces", selected: $model.podNamespace,
+            .help(Help.Workloads.phaseFilter)
+            choices("Namespace", help: Help.Workloads.namespaceFilter, all: "All namespaces", selected: $model.podNamespace,
                     names: WorkloadPause.namespaces(in: workloads))
-            choices("Node", all: "All nodes", selected: $model.podNode,
+            choices("Node", help: Help.Workloads.nodeFilter, all: "All nodes", selected: $model.podNode,
                     names: Array(Set(workloads.pods.compactMap(\.nodeName))).sorted())
             Spacer()
         }
         .controlSize(.small).padding(.horizontal, 18).padding(.vertical, 5)
     }
 
-    private func choices(_ label: String, all: String, selected: Binding<String?>, names: [String]) -> some View {
+    private func choices(_ label: String, help: HelpTag, all: String, selected: Binding<String?>, names: [String]) -> some View {
         Picker(label, selection: selected) {
             Text(all).tag(nil as String?)
             ForEach(Array(Set(names + [selected.wrappedValue].compactMap { $0 })).sorted(), id: \.self) { name in
                 Text(verbatim: StatusDisplay.clip(name)).tag(Optional(name))
             }
         }
+        .help(help)
     }
 }
 

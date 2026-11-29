@@ -62,8 +62,11 @@ public enum Help {
     public enum Columns {
         public static let handle = HelpTag("Drag to resize the column; double-click to reset its width",
                                            control: "table header: column edge")
+        /// A column title in a table header, when the column has no tag of its own.
+        public static let sort = HelpTag("Sort the rows by this column; click again to reverse",
+                                         control: "table header: column title")
 
-        public static let all = [handle]
+        public static let all = [handle, sort]
     }
 
     // MARK: Console strip
@@ -186,7 +189,19 @@ public enum Help {
         public static let stale = HelpTag("An earlier pause recorded the count but never scaled it to zero",
                                           control: "workloads: stale badge", label: "stale")
 
-        public static var all: [HelpTag] { [view, namespace, cores, memory, runsAs, eventAge, paused, stale] }
+        /// The pod list's phase filter.
+        public static let phaseFilter = HelpTag("Show only the pods in one phase",
+                                                control: "workloads: pod phase filter", label: "Pods")
+        /// The pod list's namespace filter.
+        public static let namespaceFilter = HelpTag("Show only the pods in one namespace",
+                                                    control: "workloads: pod namespace filter", label: "Namespace")
+        /// The pod list's node filter.
+        public static let nodeFilter = HelpTag("Show only the pods scheduled on one node",
+                                               control: "workloads: pod node filter", label: "Node")
+
+        public static var all: [HelpTag] {
+            [view, namespace, cores, memory, runsAs, eventAge, paused, stale, phaseFilter, namespaceFilter, nodeFilter]
+        }
     }
 
     // MARK: Nodes tab
@@ -208,6 +223,9 @@ public enum Help {
         /// The inspector's latest-release fact.
         public static let latestFact = HelpTag("Newest k3sm release found by the server's last update check",
                                                control: "node inspector: Latest fact")
+        /// The list's readiness filter.
+        public static let statusFilter = HelpTag("Show only ready nodes, or only the nodes not ready",
+                                                 control: "nodes: status filter", label: "Status")
         /// The Load column header.
         public static let load = HelpTag("CPU and memory used now, from metrics-server, of allocatable",
                                          control: "nodes: Load column", label: "Load")
@@ -263,7 +281,7 @@ public enum Help {
         }
 
         public static var all: [HelpTag] { [status, version, versionSummary, versionFact, latestFact, load, liveCPU, liveMemory, sparkline,
-                                    podUsage, update, restart, stop, updateNode, updateBehind] }
+                                    podUsage, update, restart, stop, updateNode, updateBehind, statusFilter] }
     }
 
     // MARK: Images tab
@@ -656,6 +674,12 @@ public enum Help {
         /// The This Mac view's unified memory meter.
         public static let memoryMeter = HelpTag("Fill is memory used: the pods', from metrics-server, then macOS and apps",
                                                 control: "panel: Unified memory meter")
+
+        /// The whole of a node row's line, its name, role and readiness,
+        /// which the row shortens to fit.
+        public static func nodeLine(name: String, role: String, ready: String) -> String {
+            [name, role, ready].joined(separator: " · ")
+        }
 
         /// The panel's view switch segment.
         public static func mode(_ mode: PanelMode) -> HelpTag {
