@@ -26,7 +26,7 @@ struct TabStripLayoutTests {
     private static func fixedParts(button: Double?) -> Double {
         TabStripLayout.itemSpacing
             + (button.map { $0 + TabStripLayout.itemSpacing } ?? 0)
-            + TabStripLayout.searchMinimum + TabStripLayout.itemSpacing
+            + TabStripLayout.searchMinimum + TabStripLayout.itemSpacing + TabStripLayout.controlsLead
             + TabStripLayout.controlsWidth + TabStripLayout.leadingControlsWidth + TabStripLayout.padding
     }
 
@@ -42,10 +42,10 @@ struct TabStripLayoutTests {
         }
     }
 
-    @Test("the icon buttons are details, tour, info and Settings, side by side in one capsule")
+    @Test("the icon buttons are details, tour, info, appearance and Settings, side by side in one capsule")
     func iconButtonsCounted() {
-        #expect(TabStripLayout.iconButtons == 4)
-        #expect(TabStripLayout.controlsWidth == 4 * TabStripLayout.iconButtonWidth + 2 * TabStripLayout.groupInset)
+        #expect(TabStripLayout.iconButtons == 5)
+        #expect(TabStripLayout.controlsWidth == 5 * TabStripLayout.iconButtonWidth + 2 * TabStripLayout.groupInset)
         // A glyph's hover circle holds its symbol, and it fits the tabs' capsule height.
         #expect(TabStripLayout.iconButtonWidth > TabStripLayout.iconSymbolSize)
         #expect(TabStripLayout.iconButtonWidth + 2 * TabStripLayout.groupInset <= TabStripLayout.height)

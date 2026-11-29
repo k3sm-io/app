@@ -249,12 +249,15 @@ struct ConsoleContent: View {
 struct ConsoleStrip: View {
     @ObservedObject var app: AppModel
     @ObservedObject var workloads: WorkloadsModel
+    /// The appearance button reads and sets the app's appearance preference.
+    @ObservedObject var preferences: PreferencesStore
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(app: AppModel) {
         self.app = app
         self.workloads = app.workloads
+        self.preferences = PreferencesStore.shared
     }
 
     var body: some View {
@@ -363,11 +366,18 @@ struct ConsoleStrip: View {
                 .popover(isPresented: $app.statusPanelShown, arrowEdge: .bottom) {
                     StatusPopoverPanel(model: app)
                 }
+                StripGlyphButton(control: .appearance, symbol: preferences.appearance.symbol,
+                                 label: "Appearance: \(preferences.appearance.title)",
+                                 help: Help.Strip.appearance(preferences.appearance), hover: hover) {
+                    preferences.appearance = preferences.appearance.next
+                }
                 StripGlyphButton(control: .settings, symbol: "gearshape", label: "Settings",
                                  help: Help.Strip.settings, hover: hover) {
                     SettingsWindowController.shared?.show()
                 }
             }
+            // A little more room before the glyphs than between the other items.
+            .padding(.leading, CGFloat(TabStripLayout.controlsLead))
     }
         .padding(.trailing, CGFloat(TabStripLayout.padding / 2))
         // Keyboard focus rings and pressed controls take k3sm's accent, not the system blue.

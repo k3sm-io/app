@@ -894,7 +894,7 @@ The **General** pane:
   the setting off. A quit because you log out, restart or shut down asks
   nothing and leaves k3sm running. It is off at first, so quitting the app
   leaves k3sm running.
-- **Appearance** is **System** (as macOS is set), **Light** or **Dark** for the app's windows, popover and menus; the menu bar item follows the menu bar. It is System at first.
+- **Appearance** is **System** (as macOS is set), **Light** or **Dark** for the app's windows, popover and menus; the menu bar item follows the menu bar. It is System at first. The appearance button beside the gear at the strip's end switches it too, from System to Light to Dark and back; its symbol shows the one in use.
 - **Animate the Dock icon while the window is open** beats the wings of the
   mark on the Dock icon. With Reduce Motion on in Accessibility settings the
   icon is always still, and the checkbox says so.

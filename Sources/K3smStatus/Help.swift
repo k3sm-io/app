@@ -95,12 +95,30 @@ public enum Help {
         /// The gear, which opens the Settings window.
         public static let settings = HelpTag("Open the Settings window (Command-Comma)",
                                              control: "console strip: gear button")
+        /// The appearance button while the app follows macOS: it moves to Light.
+        public static let appearanceToLight = HelpTag("Use the light appearance; click again for dark",
+                                                      control: "console strip: appearance button")
+        /// The appearance button while the app is light: it moves to Dark.
+        public static let appearanceToDark = HelpTag("Use the dark appearance; click again to follow macOS",
+                                                     control: "console strip: appearance button")
+        /// The appearance button while the app is dark: it moves to System.
+        public static let appearanceToSystem = HelpTag("Follow the macOS appearance; click again for light",
+                                                       control: "console strip: appearance button")
         /// The Developer mode badge, shown while the developer-mode marker counts.
         public static let developerMode = HelpTag("Who signed this app and its k3sm is not checked",
                                                   control: "console strip: developer mode badge", label: "Developer mode")
         /// The update button's tag when an update is offered with no tag to name.
         public static let updateAny = HelpTag("Update every node to the newest k3sm release",
                                               control: "alerts: update card button", label: "Update")
+
+        /// The appearance button's tag: what a click switches to from `current`.
+        public static func appearance(_ current: AppAppearance) -> HelpTag {
+            switch current {
+            case .system: appearanceToLight
+            case .light: appearanceToDark
+            case .dark: appearanceToSystem
+            }
+        }
 
         /// The details button's tag.
         public static func details(shown: Bool) -> HelpTag { shown ? hideDetails : showDetails }
@@ -153,7 +171,8 @@ public enum Help {
         }
 
         public static var all: [HelpTag] {
-            [showPanel, hidePanel, showDetails, hideDetails, tour, status, settings, developerMode, updateAny, updateThisMac] + ConsoleSection.allCases.map(tab)
+            [showPanel, hidePanel, showDetails, hideDetails, tour, status, settings,
+             appearanceToLight, appearanceToDark, appearanceToSystem, developerMode, updateAny, updateThisMac] + ConsoleSection.allCases.map(tab)
         }
     }
 

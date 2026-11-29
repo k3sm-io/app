@@ -22,7 +22,7 @@ import SwiftUI
 /// highlight: a tab, or one of the glyph buttons.
 enum StripControl: Hashable {
     case tab(ConsoleSection)
-    case panel, details, tour, info, settings
+    case panel, details, tour, info, appearance, settings
 }
 
 /// StripHover is which strip control the pointer is over, if any. It lives
