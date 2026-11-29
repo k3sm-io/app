@@ -50,6 +50,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         self.window = window
         AppActivation.opened(.console)
         window.makeKeyAndOrderFront(nil)
+        window.placeStandardButtons()
         NSApp.activate()
         // While the console is on screen, the Dock icon is drawn here: its
         // own tile, still, with the mark flapping on it at the wordmark's
@@ -125,6 +126,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
     }
 
     func windowDidResize(_ notification: Notification) {
+        window?.placeStandardButtons()
         saveFrame()
     }
 
@@ -132,6 +134,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
     /// (`WindowFrame.growRuns`); grow it now that it has its own frame back.
     func windowDidExitFullScreen(_ notification: Notification) {
         guard let window else { return }
+        window.placeStandardButtons()
         let size = WindowFrame.Size(width: window.frame.width, height: window.frame.height)
         if WindowFrame.growsOnLeavingFullScreen(frame: size, minimum: minimum()) {
             growToMinimum()
@@ -223,6 +226,9 @@ final class MainWindowController: NSObject, NSWindowDelegate {
             return window.isVisible && !window.isMiniaturized && !NSApp.isHidden
         }
         window.setConsoleChrome(model.pane.titleBar)
+        // Nothing takes the keyboard focus as the window opens: AppKit would
+        // otherwise hand it to the first text field, the strip's search.
+        window.initialFirstResponder = window.contentView
         // Delete or Forward Delete on this window asks for the selected row's
         // delete action behind the console's confirmation, unless text
         // is being edited, a sheet is up or the tour runs (`DeleteKey`); a
@@ -246,6 +252,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
         // and the placement's minimum counts the measured edge, not the
         // fallback.
         window.layoutIfNeeded()
+        window.placeStandardButtons()
         model.windowButtonsEdge = window.standardButtonsEdge()
         // The frame is placed after the content and its chrome, so neither
         // resizes it afterwards; the delegate is set last, so only the
@@ -323,14 +330,9 @@ extension NSWindow {
     /// the content runs under it, so the traffic lights sit on the panel. It
     /// is set once, when the window is made: the set-up flow runs inside the
     /// console's content pane (`ConsolePane.titleBar`), so no pane restyles it.
-    ///
-    /// An empty toolbar in the unified style makes the title bar Safari's
-    /// height, so the system centres the window buttons in a 52 pt row (their
-    /// middle 26 pt from the top, the first 19 pt from the leading edge, on
-    /// macOS 26 and 27), the strip's own height (`TabStripLayout.height`).
-    /// Without it they sit at the top of a 32 pt title bar, above the strip's
-    /// centre line. The toolbar holds no items and draws nothing; clicks in
-    /// the row still reach the strip under it.
+    /// No toolbar is added: an empty one centred the buttons but made the
+    /// strip's search field take the focus as the window opened, so the
+    /// buttons are placed by `placeStandardButtons` instead.
     @MainActor
     func setConsoleChrome(_ titleBar: ConsoleTitleBar) {
         switch titleBar {
@@ -339,11 +341,32 @@ extension NSWindow {
             titleVisibility = .hidden
             isMovableByWindowBackground = true
             styleMask.insert(.fullSizeContentView)
-            let toolbar = NSToolbar(identifier: "io.k3sm.app.console.toolbar")
-            toolbar.showsBaselineSeparator = false
-            toolbar.allowsUserCustomization = false
-            self.toolbar = toolbar
-            toolbarStyle = .unified
+        }
+    }
+
+    /// Centres the close, minimize and zoom buttons in the strip's row, as
+    /// Safari draws them (`WindowButtons`): the title bar's container is made
+    /// the row's height and each button moved to its place. AppKit puts the
+    /// buttons back at the top of a 32 pt title bar whenever it lays the
+    /// title bar out again (a resize, leaving full screen), so the window's
+    /// controller calls this again then. In full screen the system owns the
+    /// title bar, and nothing is moved.
+    @MainActor
+    func placeStandardButtons() {
+        guard !styleMask.contains(.fullScreen),
+              let close = standardWindowButton(.closeButton),
+              let minimize = standardWindowButton(.miniaturizeButton),
+              let zoom = standardWindowButton(.zoomButton),
+              let container = close.superview?.superview else { return }
+        let row = WindowButtons.rowHeight
+        var titleBar = container.frame
+        titleBar.size.height = CGFloat(row)
+        titleBar.origin.y = frame.height - CGFloat(row)
+        container.frame = titleBar
+        let gap = Double(minimize.frame.minX - close.frame.minX)
+        for (index, button) in [close, minimize, zoom].enumerated() {
+            let origin = WindowButtons.origin(index: index, gap: gap, buttonHeight: Double(button.frame.height))
+            button.setFrameOrigin(NSPoint(x: origin.x, y: origin.y))
         }
     }
 }

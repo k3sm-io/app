@@ -339,6 +339,25 @@ public enum AppAppearance: String, CaseIterable, Sendable {
         }
     }
 
+    /// The appearance the strip's appearance button moves to: System, then
+    /// Light, then Dark, then System again.
+    public var next: AppAppearance {
+        switch self {
+        case .system: .light
+        case .light: .dark
+        case .dark: .system
+        }
+    }
+
+    /// The strip button's SF Symbol, which shows the appearance in use.
+    public var symbol: String {
+        switch self {
+        case .system: "circle.lefthalf.filled"
+        case .light: "sun.max"
+        case .dark: "moon"
+        }
+    }
+
     /// A stored appearance word, or System for anything else (absent,
     /// another type, a word this build does not know).
     public static func restore(from stored: Any?) -> AppAppearance {
