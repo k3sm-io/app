@@ -1,0 +1,122 @@
+{
+  "palette": "github-slate",
+  "palette_overrides": {
+    "bg": "#0a0b0d",
+    "card": "#101216",
+    "subcard": "#161920",
+    "chip": "#1a1d24",
+    "border": "#23262c",
+    "border_light": "#454a53",
+    "fg": "#f3f4f6",
+    "muted": "#9aa1a9",
+    "dim": "#6b7177",
+    "cyan": "#7d97ff",
+    "blue": "#6f88fe",
+    "violet": "#b9c5ff",
+    "teal": "#4cc287",
+    "amber": "#e0a33e",
+    "coral": "#c9302c"
+  },
+  "attribution": false,
+  "divider": true,
+  "hero": {
+    "wordmark": "k3sm app",
+    "eyebrow": "MACOS DESKTOP FRONT END  \u00b7  SWIFT",
+    "mark": {
+      "svg_file": "../k3sm-mark-flutter.svg",
+      "preserve_colors": true,
+      "tile_from": "#070d3d",
+      "tile_to": "#05092b",
+      "tile_border": "#3a4380"
+    },
+    "headline": [
+      "k3sm.app for macOS.",
+      "Menu bar & console."
+    ],
+    "headline_second_accent": "cyan",
+    "subtitle": [
+      "Installs k3sm on first run and monitors the node from the menu bar.",
+      "Opens the navy console window for pods, workloads, and updates."
+    ],
+    "chips": [
+      {
+        "label": "Signed + Notarized",
+        "accent": "cyan"
+      },
+      {
+        "label": "SwiftPM",
+        "accent": "blue"
+      },
+      {
+        "label": "Apache-2.0",
+        "accent": "teal"
+      }
+    ],
+    "schematic": {
+      "title": "INSTALL + STATUS",
+      "left": {
+        "title": "DMG",
+        "sub": "k3sm.app"
+      },
+      "center": {
+        "title": "INSTALL",
+        "sub1": "root script",
+        "sub2": "launchd"
+      },
+      "right": {
+        "title": "BAR",
+        "sub": "live"
+      },
+      "status": "k3sm.io \u00b7 same /Library/k3sm",
+      "status_accent": "teal",
+      "status_pulse": true
+    },
+    "alt": "k3sm app -- k3sm.app for macOS. Menu bar & console."
+  },
+  "nav": [
+    {
+      "label": "Install Channels",
+      "url": "#two-ways-to-install-k3sm",
+      "accent": "cyan"
+    },
+    {
+      "label": "Brand Guide",
+      "url": "docs/BRAND.md",
+      "accent": "blue"
+    },
+    {
+      "label": "k3sm.io",
+      "url": "https://k3sm.io",
+      "accent": "teal"
+    },
+    {
+      "label": "k3sm Core",
+      "url": "https://github.com/k3sm-io/k3sm",
+      "accent": "amber"
+    }
+  ],
+  "cards": [
+    {
+      "eyebrow": "INSTALLER  \u00b7  COMPATIBLE LAYOUT",
+      "title": "Two Channels, One Cluster",
+      "accent": "cyan",
+      "url": "#two-ways-to-install-k3sm",
+      "lines": [
+        "Works interchangeably with curl installs using the",
+        "same /Library/k3sm and io.k3sm.* LaunchDaemons."
+      ],
+      "footer": "NEVER RUNS /APPLICATIONS AS ROOT"
+    },
+    {
+      "eyebrow": "IDENTITY  \u00b7  WCAG AA",
+      "title": "k3sm Brand & Motion Spec",
+      "accent": "blue",
+      "url": "docs/BRAND.md",
+      "lines": [
+        "Documents two-tone butterfly colours, navy console",
+        "surfaces, and 0.8s hinged butterfly flutter."
+      ],
+      "footer": "DOCS/BRAND.MD  \u00b7  REDUCE MOTION SAFE"
+    }
+  ]
+}
