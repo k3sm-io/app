@@ -1,3 +1,23 @@
+<!-- markframe:start -->
+<p align="center">
+  <img src="./brand/readme/hero.svg" width="100%" alt="k3sm app -- k3sm.app for macOS. Menu bar &amp; console."/>
+</p>
+
+<p align="center">
+  <a href="#two-ways-to-install-k3sm"><img src="./brand/readme/nav-install-channels.svg" alt="Install Channels"/></a>&nbsp;
+  <a href="docs/BRAND.md"><img src="./brand/readme/nav-brand-guide.svg" alt="Brand Guide"/></a>&nbsp;
+  <a href="https://k3sm.io"><img src="./brand/readme/nav-k3sm-io.svg" alt="k3sm.io"/></a>&nbsp;
+  <a href="https://github.com/k3sm-io/k3sm"><img src="./brand/readme/nav-k3sm-core.svg" alt="k3sm Core"/></a>
+</p>
+
+<p align="center">
+  <a href="#two-ways-to-install-k3sm"><img src="./brand/readme/card-two-channels-one-cluster.svg" width="48.8%" alt="Two Channels, One Cluster"/></a>&nbsp;
+  <a href="docs/BRAND.md"><img src="./brand/readme/card-k3sm-brand-motion-spec.svg" width="48.8%" alt="k3sm Brand &amp; Motion Spec"/></a>
+</p>
+
+---
+<!-- markframe:end -->
+
 # k3sm app
 
 `k3sm.app` is the desktop front end for [k3sm](https://k3sm.io). It lives in
