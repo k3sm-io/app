@@ -16,6 +16,10 @@ limitations under the License.
 
 import Foundation
 
+/// PodPhaseFilter is the workloads list's phase filter. Active, the default,
+/// is every pod not Succeeded or Failed; Completed is Succeeded; Unknown is
+/// any phase other than Running, Pending, Succeeded and Failed; Running,
+/// Pending and Failed are that phase; All is every pod.
 public enum PodPhaseFilter: String, CaseIterable, Sendable {
     case active = "Active", all = "All", running = "Running", pending = "Pending"
     case completed = "Completed", failed = "Failed", unknown = "Unknown"

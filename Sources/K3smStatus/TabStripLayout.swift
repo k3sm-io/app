@@ -39,8 +39,8 @@ public enum TabStripLayout {
     /// From one label's end to the next label's start: the two capsules'
     /// padding and the gap between them, 14 pt, the least that still holds
     /// the waiting butterfly's landing (`Perch.landingStart` is 12 pt before
-    /// the label). It was 16 before the Stats tab; with `itemSpacing` and
-    /// `searchMinimum` it keeps the nine labels, at the estimate's wide
+    /// the label). With `itemSpacing` and `searchMinimum` it keeps the nine
+    /// labels, at the estimate's wide
     /// advance, inside a 1440 pt window with the panel and inspector shown.
     public static let tabSpacing: Double = 2 * tabPadding + tabGap
     /// A tab capsule's height, centred in the strip's `height`.
@@ -49,9 +49,8 @@ public enum TabStripLayout {
     /// the room is left empty after the last tab, as Safari does.
     public static let tabMaximumWidth: Double = 200
     /// The gap between the strip's items: the panel button's group, the
-    /// tabs, the badge, the search field and the icon buttons' group (12 pt
-    /// before the Stats tab, 10 pt before the capsules; the strip's `HStack`
-    /// uses this value).
+    /// tabs, the badge, the search field and the icon buttons' group (the
+    /// strip's `HStack` uses this value).
     public static let itemSpacing: Double = 8
     /// The icon buttons at the strip's end: details, tour, info, appearance and Settings.
     public static let iconButtons = 5
@@ -71,9 +70,8 @@ public enum TabStripLayout {
     /// The panel button's group at the strip's start, before the tabs, with
     /// its gap: one glyph button in a capsule of its own.
     public static let leadingControlsWidth: Double = iconButtonWidth + 2 * groupInset + itemSpacing
-    /// The search field's minimum width (100 pt before the Stats tab, 72
-    /// before the appearance button and `controlsLead`); it grows to its
-    /// ideal 180 pt whenever the window is wider than its least.
+    /// The search field's minimum width; it grows to its ideal 180 pt
+    /// whenever the window is wider than its least.
     public static let searchMinimum: Double = 48
     /// The search field's widest, which it takes before any tab grows.
     public static let searchIdeal: Double = 180
@@ -240,7 +238,8 @@ public enum TabStripLayout {
 
     /// Where the window's close, minimize and zoom buttons end, measured
     /// from the window's leading edge, when the window cannot say: the
-    /// standard buttons, placed by `WindowButtons`, end at 79 pt.
+    /// standard buttons, placed by `WindowButtons`, end at 79 pt, and the
+    /// fallback rounds that up to 80.
     public static let windowButtonsFallback: Double = 80
     /// The farthest a reported button edge is believed; a larger value is a
     /// layout that has not settled, and the fallback is used instead.

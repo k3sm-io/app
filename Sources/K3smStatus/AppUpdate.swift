@@ -213,7 +213,7 @@ public enum AppUpdateState: Equatable, Sendable {
     case upToDate(String)
     case available(String, AppUpdateDownload)
     /// A verified release candidate above this build. It is stated and not
-    /// offered: the app has no way to download one yet.
+    /// offered: the app offers only final releases.
     case candidateVerified(String)
     /// The update row names this candidate and it has no signed index, so
     /// there is nothing to offer for it, and the stable index offers nothing
