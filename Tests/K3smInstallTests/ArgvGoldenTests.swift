@@ -28,7 +28,7 @@ import K3smStatus
 @Suite("root step argv goldens")
 struct ArgvGoldenTests {
     static let stage = "/Library/k3sm.staging/0.2.0.AbCdEfGh"
-    static let studio = try! ServerAddress(parsing: "server.local")
+    static let summit = try! ServerAddress(parsing: "server.local")
 
     struct Case: Sendable, CustomTestStringConvertible {
         let name: String
@@ -41,12 +41,12 @@ struct ArgvGoldenTests {
 
     static let cases: [Case] = [
         Case(name: "server first run", action: .startServer, argv: install),
-        Case(name: "join", action: .join(studio),
+        Case(name: "join", action: .join(summit),
              argv: install + ["--agent", "--server", "server.local", "--token-file", stage + "/join-token"]),
         Case(name: "join over IPv6", action: .join(try! ServerAddress(parsing: "[fd00::1]:9345")),
              argv: install + ["--agent", "--server", "fd00::1", "--token-file", stage + "/join-token"]),
         Case(name: "update a server", action: .update(.server), argv: install),
-        Case(name: "update a worker", action: .update(.agent(joinServer: studio)),
+        Case(name: "update a worker", action: .update(.agent(joinServer: summit)),
              argv: install + ["--agent", "--server", "server.local"]),
         Case(name: "repair, in place", action: .repair, argv: ["install", "--from-staging", stage]),
         Case(name: "uninstall, keep data", action: .uninstall(purge: false), argv: ["uninstall"]),

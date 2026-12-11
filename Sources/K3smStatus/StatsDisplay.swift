@@ -202,7 +202,7 @@ public enum StatsDisplay {
     }
 
     /// The latest point of each line, for the line under a usage chart:
-    /// "studio 12% · laptop 40%".
+    /// "summit 12% · linden 40%".
     public static func latestLine(_ series: [StatsNodeSeries]) -> String {
         series.compactMap { s in s.points.last.map { "\(s.node) \(Int($0.percent.rounded()))%" } }.joined(separator: " · ")
     }

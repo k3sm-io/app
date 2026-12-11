@@ -151,7 +151,7 @@ struct CopyOutTests {
     func prompts(_ action: CopyOutAction) throws {
         let script = RootScriptBuilder.render(try Self.plan(action))
         #expect(script.prompt.hasPrefix("k3sm wants to "))
-        #expect(!script.prompt.contains("studio"))
+        #expect(!script.prompt.contains("summit"))
     }
 
     struct LogCase: Sendable, CustomTestStringConvertible {

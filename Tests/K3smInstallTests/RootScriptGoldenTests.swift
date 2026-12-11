@@ -31,7 +31,7 @@ struct RootScriptGoldenTests {
     static let bundle = "/Applications/k3sm.app"
     static let version = SemanticVersion("0.2.0")!
     static let user = ConsoleUser("alice")!
-    static let studio = try! ServerAddress(parsing: "server.local")
+    static let summit = try! ServerAddress(parsing: "server.local")
     static let hex = String(repeating: "ab", count: 32)
     static let release = ReleaseTag("v0.3.0")!
 
@@ -41,9 +41,9 @@ struct RootScriptGoldenTests {
 
     static let copyOutActions: [(String, CopyOutAction)] = [
         ("start-server", .startServer),
-        ("join", .join(studio)),
+        ("join", .join(summit)),
         ("update-server", .update(.server)),
-        ("update-agent", .update(.agent(joinServer: studio))),
+        ("update-agent", .update(.agent(joinServer: summit))),
         ("repair", .repair),
         ("uninstall", .uninstall(purge: false)),
         ("uninstall-purge", .uninstall(purge: true)),
@@ -91,7 +91,7 @@ struct RootScriptGoldenTests {
         // intact-signature staged copy and pass no flag.
         out.append(("developer-preamble.sh", InstalledCLIPreamble.render(policy: .developer, cliPath: K3smCLI.path)))
         let developerActions: [(String, CopyOutAction)] = [
-            ("update-server", .update(.server)), ("start-server", .startServer), ("join", .join(studio)),
+            ("update-server", .update(.server)), ("start-server", .startServer), ("join", .join(summit)),
             ("repair", .repair), ("uninstall", .uninstall(purge: false)), ("uninstall-purge", .uninstall(purge: true)),
         ]
         for (name, action) in developerActions {

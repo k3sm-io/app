@@ -56,37 +56,37 @@ struct NodeNameMaskTests {
 
     @Test("a pod row's node column shows the masked name; this Mac and unscheduled stay")
     func podRow() {
-        let mask = NodeNameMask.make(nodes: [maskNode("main", server: true), maskNode("laptop")])
-        #expect(WorkloadsDisplay.nodeLabel(testPod("p", node: "laptop"), ownNode: nil, mask: mask) == .node("worker-1"))
+        let mask = NodeNameMask.make(nodes: [maskNode("main", server: true), maskNode("linden")])
+        #expect(WorkloadsDisplay.nodeLabel(testPod("p", node: "linden"), ownNode: nil, mask: mask) == .node("worker-1"))
         #expect(WorkloadsDisplay.nodeLabel(testPod("p", node: "main"), ownNode: nil, mask: mask) == .node("server"))
         #expect(WorkloadsDisplay.nodeLabel(testPod("p", node: "main"), ownNode: "main", mask: mask) == .thisMac)
         #expect(WorkloadsDisplay.nodeLabel(testPod("p"), ownNode: nil, mask: mask) == .unscheduled)
-        #expect(WorkloadsDisplay.nodeLabel(testPod("p", node: "laptop"), ownNode: nil, mask: nil) == .node("laptop"))
+        #expect(WorkloadsDisplay.nodeLabel(testPod("p", node: "linden"), ownNode: nil, mask: nil) == .node("linden"))
     }
 
     @Test("an address equal to a node's name masks; an IP address does not",
           arguments: [
               ("k3sm-main", "server"),
-              ("k3sm-laptop", "worker-1"),
+              ("k3sm-linden", "worker-1"),
               ("100.64.0.1", "100.64.0.1"),
               ("192.0.2.7", "192.0.2.7"),
               ("k3sm-main.local", "k3sm-main.local"),
           ])
     func address(address: String, want: String) {
-        let mask = NodeNameMask.make(nodes: [maskNode("k3sm-main", server: true), maskNode("k3sm-laptop")])
+        let mask = NodeNameMask.make(nodes: [maskNode("k3sm-main", server: true), maskNode("k3sm-linden")])
         #expect(NodeNameMask.apply(mask, toAddress: address) == want)
     }
 
     @Test("free text masks a node name only where it stands as a whole word",
           arguments: [
-              ("Successfully assigned default/web-1 to k3sm-laptop", "Successfully assigned default/web-1 to worker-1"),
+              ("Successfully assigned default/web-1 to k3sm-linden", "Successfully assigned default/web-1 to worker-1"),
               ("Node k3sm-main", "Node server"),
               ("k3sm-main and k3sm-main.", "server and server."),
               ("k3sm-mainline k3sm-main-2 xk3sm-main", "k3sm-mainline k3sm-main-2 xk3sm-main"),
               ("nothing here", "nothing here"),
           ])
     func text(text: String, want: String) {
-        let mask = NodeNameMask.make(nodes: [maskNode("k3sm-main", server: true), maskNode("k3sm-laptop")])
+        let mask = NodeNameMask.make(nodes: [maskNode("k3sm-main", server: true), maskNode("k3sm-linden")])
         #expect(NodeNameMask.apply(mask, toText: text) == want)
     }
 
@@ -108,11 +108,11 @@ struct NodeNameMaskTests {
     }
     @Test("the image inspector's Nodes fact shows masked names")
     func imageInspector() {
-        let mask = NodeNameMask.make(nodes: [maskNode("main", server: true), maskNode("laptop")])
-        let image = NodeImage(key: "sha256:a", digest: "sha256:a", names: ["a:1"], sizeBytes: 1, nodes: ["laptop", "main"])
+        let mask = NodeNameMask.make(nodes: [maskNode("main", server: true), maskNode("linden")])
+        let image = NodeImage(key: "sha256:a", digest: "sha256:a", names: ["a:1"], sizeBytes: 1, nodes: ["linden", "main"])
         let body = InspectorDetails.image(image, pods: nil, mask: mask)
         #expect(body.facts.first { $0.label == "Nodes" }?.value == "worker-1, server")
-        #expect(InspectorDetails.image(image, pods: nil, mask: nil).facts.first { $0.label == "Nodes" }?.value == "laptop, main")
+        #expect(InspectorDetails.image(image, pods: nil, mask: nil).facts.first { $0.label == "Nodes" }?.value == "linden, main")
     }
 
     @Test("the registry inspector's Cached on fact and the incomplete-cache note show masked names")
@@ -127,11 +127,11 @@ struct NodeNameMaskTests {
 
     @Test("the cordon, uncordon and drain dialogs and results name the masked node; the request keeps the real one")
     func nodeActions() throws {
-        let mask = NodeNameMask.make(nodes: [maskNode("main", server: true), maskNode("laptop")])
-        var node = maskNode("laptop")
+        let mask = NodeNameMask.make(nodes: [maskNode("main", server: true), maskNode("linden")])
+        var node = maskNode("linden")
         node.uid = "u-1"
         let cordon = try #require(NodeActions.request(.cordon, for: node))
-        #expect(cordon.node.value == "laptop")
+        #expect(cordon.node.value == "linden")
         #expect(cordon.confirmation(mask: mask).title == "Cordon worker-1?")
         #expect(try #require(NodeActions.request(.uncordon, for: node)).confirmation(mask: mask).title == "Uncordon worker-1?")
         #expect(try #require(NodeActions.request(.drain, for: node)).confirmation(mask: mask).title == "Drain worker-1?")
