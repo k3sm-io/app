@@ -31,7 +31,7 @@ struct RootScriptGoldenTests {
     static let bundle = "/Applications/k3sm.app"
     static let version = SemanticVersion("0.2.0")!
     static let user = ConsoleUser("alice")!
-    static let studio = try! ServerAddress(parsing: "studio.local")
+    static let studio = try! ServerAddress(parsing: "server.local")
     static let hex = String(repeating: "ab", count: 32)
     static let release = ReleaseTag("v0.3.0")!
 

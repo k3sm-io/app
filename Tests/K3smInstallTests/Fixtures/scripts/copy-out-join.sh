@@ -93,4 +93,4 @@ if [ ! -s "$stage"/'join-token' ]; then
 	exit 66
 fi
 echo 'copy-out: running k3sm install --agent'
-"$k3sm" 'install' '--from-staging' "$stage" '--user' 'alice' '--agent' '--server' 'studio.local' '--token-file' "$stage"/'join-token'
+"$k3sm" 'install' '--from-staging' "$stage" '--user' 'alice' '--agent' '--server' 'server.local' '--token-file' "$stage"/'join-token'

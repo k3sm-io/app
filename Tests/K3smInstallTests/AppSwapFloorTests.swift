@@ -59,7 +59,7 @@ import K3smStatus
 
     @Test("an install from the app in Applications seeds the floor record after the signature check and before k3sm runs; an uninstall removes it after k3sm uninstall")
     func appSwapFloorRecordSeededAndReset() throws {
-        for action: CopyOutAction in [.startServer, .join(try ServerAddress(parsing: "studio.local")), .update(.server), .repair] {
+        for action: CopyOutAction in [.startServer, .join(try ServerAddress(parsing: "server.local")), .update(.server), .repair] {
             let text = RootScriptBuilder.render(try Self.plan(action)).text
             let verify = try #require(text.range(of: "copy-out: verifying the signature"))
             let seed = try #require(text.range(of: AppSwapFloor.seed), "\(action)")

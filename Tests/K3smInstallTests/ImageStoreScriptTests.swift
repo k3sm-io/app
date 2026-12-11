@@ -330,7 +330,7 @@ struct ImageStoreScriptTests {
             #expect(!LifecycleScriptBuilder.render(verb, teamID: Self.team).capturesOutput, "\(verb.rawValue) captures its output")
         }
         #expect(!LifecycleScriptBuilder.renderUpdateApply(teamID: Self.team, options: .defaults, release: ReleaseTag("v0.1.8")!).capturesOutput)
-        let studio = try ServerAddress(parsing: "studio.local")
+        let studio = try ServerAddress(parsing: "server.local")
         for action: CopyOutAction in [.startServer, .join(studio), .update(.server), .update(.agent(joinServer: studio)), .repair,
                                       .uninstall(purge: false), .uninstall(purge: true)] {
             let plan = try CopyOutPlan(bundlePath: "/Applications/k3sm.app", payloadVersion: SemanticVersion("0.2.0")!,
