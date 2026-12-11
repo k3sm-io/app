@@ -146,7 +146,7 @@ fi
 # test_set is ./... (the whole swift test) or empty (doc-only change: skipped).
 # ci_tmp is needed only while the mode resolves, so it is removed right after.
 ci_tmp="$(mktemp -d "${TMPDIR:-/tmp}/app-ci-mode.XXXXXX")"
-# Record this run in the gitignored .ci/last.json (read by the workspace hack/ci-last.sh), best effort,
+# Record this run in the gitignored .ci/last.json, best effort,
 # never changing the exit status. A stage is the text of the last `echo "==> ..."` printed;
 # on a red run that stage is the one that failed. ci_cleanup is the cleanup the EXIT
 # handler runs first; a stage that owns a temp dir sets it instead of calling trap.
@@ -170,7 +170,7 @@ ci_json_str() {
 }
 ci_record_last() {
 	local rc=$1 result=green failed="" sha at tmpf
-	# Record only where .ci/ is gitignored: a fixture tree that runs this script (hack/verify-affected-modes.sh) must stay clean.
+	# Record only where .ci/ is gitignored: a fixture tree that runs this script must stay clean.
 	git -C "$ci_root" check-ignore -q .ci/last.json 2>/dev/null || return 0
 	if [ "$rc" != 0 ]; then
 		result=red

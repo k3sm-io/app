@@ -17,9 +17,8 @@ limitations under the License.
 // testresults applies the flake quarantine registry (hack/quarantine.txt) to a
 // swift-testing event stream (`swift test --experimental-event-stream-output`).
 // It is this repository's copy of the shared k3sm quarantine rules, the ones the
-// Go repositories carry as hack/lib/testresults.go and the workspace as
-// hack/lib/quarantine.py: a lone clone gates itself, and a change to the rules
-// updates every copy in the same change. It is built with swiftc alone
+// Go repositories carry as hack/lib/testresults.go: a lone clone gates itself,
+// and a change to the rules updates every copy in the same change. It is built with swiftc alone
 // (Foundation, no package) by hack/testresults.sh, whose --self-test runs the
 // cases under hack/testdata/testresults.
 //
