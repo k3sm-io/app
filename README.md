@@ -1036,7 +1036,7 @@ update check` checks now), and its status report says when a node runs an
 older release than the latest. For the k3sm release the app reads only that
 report and asks the network nothing; its own check for a newer app is
 described under Settings > Updates. While the report names a newer release, the
-menu offers **Update to <release>…**, the Alerts tab shows the **Update**
+menu offers **Update to `<release>`…**, the Alerts tab shows the **Update**
 card, and Settings > Updates enables **Update Now**. When every node runs the latest release, runs a newer one, or the
 check has no answer, neither appears.
 
