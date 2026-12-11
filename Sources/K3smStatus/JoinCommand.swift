@@ -66,7 +66,7 @@ public enum JoinPasteError: Error, Equatable, Sendable {
         case .notAJoinCommand:
             return "That is not a join. Paste the server's address and the token \(JoinHints.pasteExample), as `sudo k3sm token create` prints the token on the server."
         case .missingServer:
-            return "The server's address is missing. Add it, for example studio.local."
+            return "The server's address is missing. Add it, for example server.local."
         case .missingToken:
             return "The join token is missing. Run `sudo k3sm token create` on the server and paste the token too."
         case .tokenInFile:
@@ -74,7 +74,7 @@ public enum JoinPasteError: Error, Equatable, Sendable {
         case .invalidToken:
             return "That is not a join token. A token starts with K10, as `sudo k3sm token create` prints it."
         case .invalidServer:
-            return "That is not a server address. Use a host name or an IP address, for example studio.local."
+            return "That is not a server address. Use a host name or an IP address, for example server.local."
         case .unsupportedOption(let name):
             return "The app joins without \(name). Remove it, or join in Terminal."
         case .conflicting:

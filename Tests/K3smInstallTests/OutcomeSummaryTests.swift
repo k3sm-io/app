@@ -20,7 +20,7 @@ import Testing
 
 @Suite("outcome summary")
 struct OutcomeSummaryTests {
-    static let join = CopyOutAction.join(try! ServerAddress(parsing: "studio.local"))
+    static let join = CopyOutAction.join(try! ServerAddress(parsing: "server.local"))
 
     struct Case: Sendable, CustomTestStringConvertible {
         let name: String

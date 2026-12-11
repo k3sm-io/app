@@ -199,7 +199,7 @@ FAKE
 		expect "a run that died names the log's failure line" 1 "FAILED TEST:     error: K3smStatusTests reported failures" "$st/died"
 
 	# Every real gate reads the suite through app_test_results; the one other
-	# swift test allowed is B571's run against its fake CLI, which needs an
+	# swift test allowed is the Start gate's run against its fake CLI, which needs an
 	# environment of its own.
 	for f in hack/acceptance/B*.sh; do
 		grep -qF "app_test_results \"\$tmp\"" "$f" \

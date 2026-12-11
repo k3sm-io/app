@@ -100,7 +100,7 @@ struct ClusterDisplayTests {
             want: ClusterSummary(title: "This Mac", stats: [], note: "other nodes unknown", nodeCount: 1)),
         Case(
             name: "a worker",
-            report: report(role: "agent", workers: nil, node: "2/2 nodes ready · laptop kubelet v1.36.2", workloads: "4 running"),
+            report: report(role: "agent", workers: nil, node: "2/2 nodes ready · linden kubelet v1.36.2", workloads: "4 running"),
             want: ClusterSummary(
                 title: "Joined a cluster",
                 stats: [ClusterStat(label: "nodes ready", value: "2/2"), ClusterStat(label: "running", value: "4")],

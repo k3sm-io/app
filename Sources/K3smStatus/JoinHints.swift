@@ -44,13 +44,13 @@ public enum JoinHints {
     public static let terminalJoin = "sudo k3sm install --agent --server <host> --token-file <path>"
 
     /// What to paste into the Join step, with its label.
-    public static let pasteExample = "(for example `studio.local K10…`, \(pasteLabel))"
+    public static let pasteExample = "(for example `server.local K10…`, \(pasteLabel))"
 
     /// Every command suggestion the app can show.
     public static let suggestions: [Suggestion] = [
         Suggestion(text: terminalJoin, use: .terminal, label: ""),
         Suggestion(text: "sudo k3sm token create", use: .terminal, label: ""),
-        Suggestion(text: "studio.local K10…", use: .pasteIntoApp, label: pasteLabel),
+        Suggestion(text: "server.local K10…", use: .pasteIntoApp, label: pasteLabel),
     ]
 
     /// The line above the join field.

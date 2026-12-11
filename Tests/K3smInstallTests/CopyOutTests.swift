@@ -71,9 +71,9 @@ struct CopyOutTests {
 
     static let actions: [CopyOutAction] = [
         .startServer,
-        .join(try! ServerAddress(parsing: "studio.local")),
+        .join(try! ServerAddress(parsing: "server.local")),
         .update(.server),
-        .update(.agent(joinServer: try! ServerAddress(parsing: "studio.local"))),
+        .update(.agent(joinServer: try! ServerAddress(parsing: "server.local"))),
         .repair,
         .uninstall(purge: false),
         .uninstall(purge: true),
@@ -137,7 +137,7 @@ struct CopyOutTests {
 
     @Test("the command line wraps the script in the lock and a scrubbed environment")
     func commandLine() throws {
-        let script = RootScriptBuilder.render(try Self.plan(.join(try ServerAddress(parsing: "studio.local"))))
+        let script = RootScriptBuilder.render(try Self.plan(.join(try ServerAddress(parsing: "server.local"))))
         let fifo = "/private/var/folders/xy/T/k3sm-input.AbC123/input"
         let line = script.command(inputPath: fifo)
         #expect(line.hasPrefix("/usr/bin/env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin /usr/bin/lockf -k -t 0 '/Library/k3sm.staging.lock' /bin/sh -c '"))
@@ -151,7 +151,7 @@ struct CopyOutTests {
     func prompts(_ action: CopyOutAction) throws {
         let script = RootScriptBuilder.render(try Self.plan(action))
         #expect(script.prompt.hasPrefix("k3sm wants to "))
-        #expect(!script.prompt.contains("studio"))
+        #expect(!script.prompt.contains("summit"))
     }
 
     struct LogCase: Sendable, CustomTestStringConvertible {

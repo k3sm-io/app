@@ -19,8 +19,8 @@ repository and takes no package dependency (`hack/deps.allow` lists none).
   shared by the app and the MCP server.
 - **`K3smMCP`** (library, Foundation only): the read-only MCP server: JSON-RPC, tools, call log.
 - **`K3smSwap`** (library, Foundation and Security): the swap engine for replacing the installed app
-  bundle with a verified one (journal, verified rename, handshake, reconcile). No screen starts it
-  in v0.2.
+  bundle with a verified one (journal, verified rename, handshake, reconcile). No screen starts
+  it: the app checks for a newer release and tells you, and a new version is a new download.
 - **`K3smApp`** (executable, AppKit and SwiftUI): wires the libraries to the screen and to root.
 - **`K3smMCPServer`** (executable `k3sm-mcp`): the MCP server on stdio, inside the bundle.
 - **`K3smAppUpdate`** (executable `k3sm-app-update`): the swap helper, at `Contents/Helpers`.

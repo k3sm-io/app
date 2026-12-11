@@ -25,7 +25,7 @@ struct StatsTests {
 
     static func at(_ seconds: Double) -> Date { t0.addingTimeInterval(seconds) }
 
-    static func pod(_ name: String, phase: String = "Running", restarts: Int = 0, node: String? = "studio",
+    static func pod(_ name: String, phase: String = "Running", restarts: Int = 0, node: String? = "summit",
                     uid: String? = nil) -> Pod {
         Pod(name: name, namespace: "shop", uid: uid ?? "uid-\(name)", image: "", kind: .nativeProcess, phase: phase,
             health: .waiting(""), ready: true, restarts: restarts, ports: [], owner: nil, created: nil,
@@ -65,34 +65,34 @@ struct StatsTests {
 
     @Test("the series from the samples: the ring, the deltas, the buckets and the percentages")
     func statsSeriesFromSamples() {
-        let studio = ClusterNode(name: "studio", ready: true, allocatableMilliCPU: 4000, allocatableMemoryBytes: 8 * Self.gib)
-        let laptop = ClusterNode(name: "laptop", ready: true, allocatableMilliCPU: 2000, allocatableMemoryBytes: nil)
+        let summit = ClusterNode(name: "summit", ready: true, allocatableMilliCPU: 4000, allocatableMemoryBytes: 8 * Self.gib)
+        let linden = ClusterNode(name: "linden", ready: true, allocatableMilliCPU: 2000, allocatableMemoryBytes: nil)
 
         // 1. The usage ring: percentages of allocatable, unknown quantities left out, trimmed by count and age.
         let usage: [UsageCase] = [
             UsageCase(name: "one sample per node, as shares of allocatable",
-                      samples: [(0, Self.sample(["studio": (1, 2 * Self.gib), "laptop": (0.5, Self.gib)]))],
-                      nodes: [studio, laptop],
-                      cpu: ["studio": [25], "laptop": [25]], memory: ["studio": [25]],
-                      ringLength: ["studio": 1, "laptop": 1]),
+                      samples: [(0, Self.sample(["summit": (1, 2 * Self.gib), "linden": (0.5, Self.gib)]))],
+                      nodes: [summit, linden],
+                      cpu: ["summit": [25], "linden": [25]], memory: ["summit": [25]],
+                      ringLength: ["summit": 1, "linden": 1]),
             UsageCase(name: "a quantity that did not parse is no point, never zero",
-                      samples: [(0, Self.sample(["studio": (nil, 4 * Self.gib)])), (15, Self.sample(["studio": (2, nil)]))],
-                      nodes: [studio], cpu: ["studio": [50]], memory: ["studio": [50]], ringLength: ["studio": 2]),
+                      samples: [(0, Self.sample(["summit": (nil, 4 * Self.gib)])), (15, Self.sample(["summit": (2, nil)]))],
+                      nodes: [summit], cpu: ["summit": [50]], memory: ["summit": [50]], ringLength: ["summit": 2]),
             UsageCase(name: "usage past allocatable shows as it is",
-                      samples: [(0, Self.sample(["studio": (6, nil)]))],
-                      nodes: [studio], cpu: ["studio": [150]], memory: [:], ringLength: ["studio": 1]),
+                      samples: [(0, Self.sample(["summit": (6, nil)]))],
+                      nodes: [summit], cpu: ["summit": [150]], memory: [:], ringLength: ["summit": 1]),
             UsageCase(name: "without the node list there is no allocatable, so no line",
-                      samples: [(0, Self.sample(["studio": (1, Self.gib)]))],
-                      nodes: nil, cpu: [:], memory: [:], ringLength: ["studio": 1]),
+                      samples: [(0, Self.sample(["summit": (1, Self.gib)]))],
+                      nodes: nil, cpu: [:], memory: [:], ringLength: ["summit": 1]),
             UsageCase(name: "a failed poll adds nothing; an absent API clears the ring",
-                      samples: [(0, Self.sample(["studio": (1, Self.gib)])), (15, .failed("x")), (30, .absent("gone"))],
-                      nodes: [studio], cpu: [:], memory: [:], ringLength: [:]),
+                      samples: [(0, Self.sample(["summit": (1, Self.gib)])), (15, .failed("x")), (30, .absent("gone"))],
+                      nodes: [summit], cpu: [:], memory: [:], ringLength: [:]),
             UsageCase(name: "a sample older than the hour is dropped",
-                      samples: [(0, Self.sample(["studio": (1, nil)])), (3601, Self.sample(["studio": (2, nil)]))],
-                      nodes: [studio], cpu: ["studio": [50]], memory: [:], ringLength: ["studio": 1]),
+                      samples: [(0, Self.sample(["summit": (1, nil)])), (3601, Self.sample(["summit": (2, nil)]))],
+                      nodes: [summit], cpu: ["summit": [50]], memory: [:], ringLength: ["summit": 1]),
             UsageCase(name: "a node that left ages out with its last sample",
-                      samples: [(0, Self.sample(["laptop": (1, nil)])), (3700, Self.sample(["studio": (1, nil)]))],
-                      nodes: [studio, laptop], cpu: ["studio": [25]], memory: [:], ringLength: ["studio": 1]),
+                      samples: [(0, Self.sample(["linden": (1, nil)])), (3700, Self.sample(["summit": (1, nil)]))],
+                      nodes: [summit, linden], cpu: ["summit": [25]], memory: [:], ringLength: ["summit": 1]),
         ]
         for c in usage {
             var history = StatsHistory()
@@ -107,14 +107,14 @@ struct StatsTests {
 
         // The ring holds an hour at the poll's 15 s: 240 points, the oldest dropped first.
         var long = StatsHistory()
-        for i in 0..<300 { long.record(Self.sample(["studio": (Double(i) / 100, nil)]), at: Self.at(Double(i) * 15)) }
+        for i in 0..<300 { long.record(Self.sample(["summit": (Double(i) / 100, nil)]), at: Self.at(Double(i) * 15)) }
         #expect(StatsHistory.capacity == 240)
-        #expect(long.nodes["studio"]?.count == 240)
-        #expect(long.nodes["studio"]?.first?.at == Self.at(60 * 15))
-        #expect(long.nodes["studio"]?.last?.at == Self.at(299 * 15))
+        #expect(long.nodes["summit"]?.count == 240)
+        #expect(long.nodes["summit"]?.first?.at == Self.at(60 * 15))
+        #expect(long.nodes["summit"]?.last?.at == Self.at(299 * 15))
         var fast = StatsHistory()
-        for i in 0..<300 { fast.record(Self.sample(["studio": (1, nil)]), at: Self.at(Double(i))) }
-        #expect(fast.nodes["studio"]?.count == 240, "the count bounds the ring when polls come faster")
+        for i in 0..<300 { fast.record(Self.sample(["summit": (1, nil)]), at: Self.at(Double(i))) }
+        #expect(fast.nodes["summit"]?.count == 240, "the count bounds the ring when polls come faster")
 
         // 2. Restarts: deltas between reads, per pod, never negative, from the second read on.
         struct RestartCase {
@@ -161,25 +161,25 @@ struct StatsTests {
         #expect(StatsDisplay.restartsLine(later) == "4 restarts in the last hour")
 
         // 3. Pods by phase and by node.
-        let pods = [Self.pod("a"), Self.pod("b", phase: "Pending", node: nil), Self.pod("c", phase: "Failed", node: "laptop"),
-                    Self.pod("d", phase: ""), Self.pod("e", phase: "Evicting"), Self.pod("f", phase: "Running", node: "laptop")]
+        let pods = [Self.pod("a"), Self.pod("b", phase: "Pending", node: nil), Self.pod("c", phase: "Failed", node: "linden"),
+                    Self.pod("d", phase: ""), Self.pod("e", phase: "Evicting"), Self.pod("f", phase: "Running", node: "linden")]
         #expect(StatsSeries.podsByPhase(pods) == [StatsBucket("Running", 2), StatsBucket("Pending", 1), StatsBucket("Failed", 1),
                                                    StatsBucket("Unknown", 1), StatsBucket("Evicting", 1)])
-        #expect(StatsSeries.podsByNode(pods) == [StatsBucket("laptop", 2), StatsBucket("studio", 3), StatsBucket("unscheduled", 1)])
+        #expect(StatsSeries.podsByNode(pods) == [StatsBucket("linden", 2), StatsBucket("summit", 3), StatsBucket("unscheduled", 1)])
 
         // 4. Images by node: counts, summed reported sizes, a node reporting no size has none.
         let images: ImagesReading = .listed([
-            NodeImage(key: "sha256:a", digest: "sha256:a", names: ["a:1"], sizeBytes: Self.gib, nodes: ["laptop", "studio"]),
-            NodeImage(key: "sha256:b", digest: "sha256:b", names: ["b:1"], sizeBytes: 2 * Self.gib, nodes: ["studio"]),
+            NodeImage(key: "sha256:a", digest: "sha256:a", names: ["a:1"], sizeBytes: Self.gib, nodes: ["linden", "summit"]),
+            NodeImage(key: "sha256:b", digest: "sha256:b", names: ["b:1"], sizeBytes: 2 * Self.gib, nodes: ["summit"]),
             NodeImage(key: "sha256:c", digest: "sha256:c", names: ["c:1"], sizeBytes: nil, nodes: ["edge"]),
         ])
         #expect(StatsSeries.images(images) == [
             StatsImageNode(node: "edge", count: 1, bytes: nil),
-            StatsImageNode(node: "laptop", count: 1, bytes: Self.gib),
-            StatsImageNode(node: "studio", count: 2, bytes: 3 * Self.gib),
+            StatsImageNode(node: "linden", count: 1, bytes: Self.gib),
+            StatsImageNode(node: "summit", count: 2, bytes: 3 * Self.gib),
         ])
         #expect(StatsSeries.images(.notReported) == nil)
-        #expect(StatsDisplay.imagesLine(StatsImageNode(node: "studio", count: 2, bytes: 3 * Self.gib)) == "2 images · 3.0 GB")
+        #expect(StatsDisplay.imagesLine(StatsImageNode(node: "summit", count: 2, bytes: 3 * Self.gib)) == "2 images · 3.0 GB")
         #expect(StatsDisplay.imagesLine(StatsImageNode(node: "edge", count: 1, bytes: nil)) == "1 image")
 
         // 5. Storage: only Bound claims count; the share is of the free space.
@@ -217,21 +217,21 @@ struct StatsTests {
 
     @Test("a chart with nothing to draw says why: no samples yet, or unavailable with the reason")
     func statsChartsSayWhyTheyAreEmpty() {
-        let studio = ClusterNode(name: "studio", ready: true, allocatableMilliCPU: 4000, allocatableMemoryBytes: Self.gib)
+        let summit = ClusterNode(name: "summit", ready: true, allocatableMilliCPU: 4000, allocatableMemoryBytes: Self.gib)
         var history = StatsHistory()
         var metrics = MetricsState()
-        #expect(StatsDisplay.cpu(history, metrics: metrics, nodes: [studio]) == .empty("No samples yet"))
+        #expect(StatsDisplay.cpu(history, metrics: metrics, nodes: [summit]) == .empty("No samples yet"))
         metrics.apply(.failed("the metrics read exited 1"), at: Self.at(0))
-        #expect(StatsDisplay.cpu(history, metrics: metrics, nodes: [studio])
+        #expect(StatsDisplay.cpu(history, metrics: metrics, nodes: [summit])
             == .empty("Metrics unavailable: the metrics read exited 1"))
         metrics.apply(.absent(Metrics.notInstalled), at: Self.at(15))
         history.record(.absent(Metrics.notInstalled), at: Self.at(15))
-        #expect(StatsDisplay.memory(history, metrics: metrics, nodes: [studio])
+        #expect(StatsDisplay.memory(history, metrics: metrics, nodes: [summit])
             == .empty("Metrics unavailable: \(Metrics.notInstalled)"))
-        let reading = Self.sample(["studio": (1, Self.gib / 2)])
+        let reading = Self.sample(["summit": (1, Self.gib / 2)])
         metrics.apply(reading, at: Self.at(30))
         history.record(reading, at: Self.at(30))
-        #expect(StatsDisplay.cpu(history, metrics: metrics, nodes: [studio]).value?.first?.points.map(\.percent) == [25])
+        #expect(StatsDisplay.cpu(history, metrics: metrics, nodes: [summit]).value?.first?.points.map(\.percent) == [25])
         #expect(StatsDisplay.memory(history, metrics: metrics, nodes: nil) == .empty("No samples yet"))
 
         #expect(StatsDisplay.pods(.notRead, StatsSeries.podsByPhase) == .empty("No samples yet"))

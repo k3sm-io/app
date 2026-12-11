@@ -44,7 +44,7 @@ struct PanelLayoutTests {
 
     @Test("a width is clamped to the content's range: up to the minimum, down to the content maximum")
     func panelWidthClampsToContentRange() {
-        let range = PanelLayout.widthRange(content: PanelContent(tiles: Self.tiles, nodes: [Self.node("studio", thisMac: true)]))
+        let range = PanelLayout.widthRange(content: PanelContent(tiles: Self.tiles, nodes: [Self.node("summit", thisMac: true)]))
         #expect(range.lowerBound == PanelLayout.minimum)
         #expect(range.upperBound > PanelLayout.minimum)
         #expect(range.upperBound <= PanelLayout.ceiling)
@@ -61,7 +61,7 @@ struct PanelLayoutTests {
     @Test("wider content widens the maximum, up to the ceiling")
     func widerContentWidensMaximum() {
         let short = PanelLayout.widthRange(content: PanelContent(nodes: [Self.node("a")]))
-        let long = PanelLayout.widthRange(content: PanelContent(nodes: [Self.node("a"), Self.node("build-mac-studio-2")]))
+        let long = PanelLayout.widthRange(content: PanelContent(nodes: [Self.node("a"), Self.node("build-mac-summit-2")]))
         #expect(long.upperBound > short.upperBound)
         let twoTiles = PanelLayout.widthRange(content: PanelContent(tiles: Array(Self.tiles.prefix(2))))
         let fourTiles = PanelLayout.widthRange(content: PanelContent(tiles: Self.tiles))
@@ -102,12 +102,12 @@ struct PanelLayoutTests {
 
     @Test("the panel opens at its natural width, keeps a smaller drag, and resets to natural")
     func panelOpensAtNaturalWidth() {
-        let cluster = PanelContent(tiles: Self.tiles, nodes: [Self.node("studio", thisMac: true), Self.node("laptop")])
+        let cluster = PanelContent(tiles: Self.tiles, nodes: [Self.node("summit", thisMac: true), Self.node("linden")])
         let mac = PanelContent(tiles: Array(Self.tiles.prefix(3)), pairs: Self.memory)
         let regions = [cluster, mac]
         // The natural width from the constants: the wider region's widest part.
         let natural = PanelLayout.naturalWidth(regions: regions)
-        let expected = max(PanelLayout.gridWidth(Self.tiles), PanelLayout.nodeRowWidth(Self.node("studio", thisMac: true)),
+        let expected = max(PanelLayout.gridWidth(Self.tiles), PanelLayout.nodeRowWidth(Self.node("summit", thisMac: true)),
                            PanelLayout.gridWidth(Array(Self.tiles.prefix(3))), Self.memory.map(PanelLayout.pairWidth).max()!)
         #expect(natural == min(PanelLayout.ceiling, max(PanelLayout.minimum, expected)))
         #expect(natural > PanelLayout.minimum)
@@ -160,7 +160,7 @@ struct PanelLayoutTests {
     @Test("a live load row needs room for both figures, and no more")
     func loadRowWidens() {
         let load = NodeLoad.sampled(cpu: .cores(used: 1.43, allocatable: 19), memory: .memory(used: 24_100_000_000, allocatable: 64_000_000_000))
-        let bars = NodeBars.of(row: Self.node("studio", thisMac: true), load: load)
+        let bars = NodeBars.of(row: Self.node("summit", thisMac: true), load: load)
         #expect(PanelLayout.loadWidth(bars) > PanelLayout.minimum)
         #expect(PanelLayout.loadWidth(NodeBars.of(row: nil, load: .noSample)) == 0)
         #expect(PanelLayout.naturalWidth(regions: [PanelContent(loads: [bars])]) == PanelLayout.loadWidth(bars))
@@ -172,7 +172,7 @@ struct PanelLayoutTests {
 
     @Test("a node row on one line makes room for its bars' figures")
     func nodeRowFitsItsFigures() {
-        let node = Self.node("studio", thisMac: true)
+        let node = Self.node("summit", thisMac: true)
         let load = NodeLoad.sampled(cpu: .cores(used: 1.43, allocatable: 19), memory: .memory(used: 24_100_000_000, allocatable: 64_000_000_000))
         let bars = NodeBars.of(row: node, load: load)
         let heading = PanelLayout.nodeRowWidth(node, bars: NodeBars(cpu: LoadStack(requested: nil, used: nil, lines: []),

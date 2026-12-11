@@ -88,4 +88,4 @@ if [ ! -e "$record" ] && [ ! -L "$record" ]; then
 fi
 k3sm="$stage"/'k3sm.app'/'Contents/Resources/payload/k3sm'
 echo 'copy-out: running k3sm install (update)'
-"$k3sm" 'install' '--from-staging' "$stage" '--user' 'alice' '--agent' '--server' 'studio.local'
+"$k3sm" 'install' '--from-staging' "$stage" '--user' 'alice' '--agent' '--server' 'server.local'

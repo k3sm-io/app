@@ -94,8 +94,8 @@ struct ImageActionsTests {
         }
         #expect(preview.digests.isEmpty)
         #expect(!preview.nothingToReclaim)
-        #expect(ImageStoreText.pruneLead(preview, node: "studio")
-                == "Nothing to reclaim in the cache of node studio, this Mac: a pod or a name references every blob.")
+        #expect(ImageStoreText.pruneLead(preview, node: "summit")
+                == "Nothing to reclaim in the cache of node summit, this Mac: a pod or a name references every blob.")
         #expect(ImageStoreText.pruneRegistry(preview)?.hasPrefix("It would also delete 1 untagged manifest from the cluster registry") == true)
         let nothing = ["registry registry-k3sm:6450:", "  would delete 0" + Self.tail, "node cache:",
                        "  nothing to reclaim: every blob in the cache is referenced.",
@@ -108,8 +108,8 @@ struct ImageActionsTests {
         let forced = ["registry registry-k3sm:6450:", "  deleted app@\(Self.digest) (untagged)", "  deleted 1" + Self.tail,
                       "node cache:", "  nothing to reclaim: every blob in the cache is referenced.",
                       "  deleted 0 blob(s), 0 B"].joined(separator: "\n")
-        #expect(ImageStoreText.pruned(output: forced, node: "studio")
-                == "Deleted 1 untagged manifest from the cluster registry. Node studio's cache had nothing to delete.")
+        #expect(ImageStoreText.pruned(output: forced, node: "summit")
+                == "Deleted 1 untagged manifest from the cluster registry. Node summit's cache had nothing to delete.")
 
         // Mirror: the pull copies a public image into the cluster registry, by the CLI's default.
         let nginx = try #require(ImageRef("docker.io/library/nginx:1.27"))
@@ -118,15 +118,15 @@ struct ImageActionsTests {
         #expect(ImageRef("nginx:1.27")!.mirrorsToRegistry)
         #expect(!ImageRef("registry-k3sm:6450/app:v1")!.mirrorsToRegistry)
         #expect(!ImageRef("localhost:5000/app:1")!.mirrorsToRegistry)
-        #expect(ImageStoreText.pullQuestion(nginx, node: "studio").message.contains("then copies it into the cluster registry"))
-        #expect(ImageStoreText.pullQuestion(ImageRef("registry-k3sm:6450/app:v1")!, node: "studio").message
+        #expect(ImageStoreText.pullQuestion(nginx, node: "summit").message.contains("then copies it into the cluster registry"))
+        #expect(ImageStoreText.pullQuestion(ImageRef("registry-k3sm:6450/app:v1")!, node: "summit").message
             .contains("No copy is written"))
         let mirrored = "pulled docker.io/library/nginx:1.27\n  digest:   \(Self.digest)\n  mirror:   registry-k3sm:6450/docker.io/library/nginx:1.27\n"
-        #expect(ImageStoreText.pulled(nginx, node: "studio", output: mirrored, warning: nil)
-                == "Pulled docker.io/library/nginx:1.27 on node studio and copied it into the cluster registry as registry-k3sm:6450/docker.io/library/nginx:1.27.")
-        let warned = ImageStoreText.pulled(nginx, node: "studio", output: "pulled docker.io/library/nginx:1.27\n",
+        #expect(ImageStoreText.pulled(nginx, node: "summit", output: mirrored, warning: nil)
+                == "Pulled docker.io/library/nginx:1.27 on node summit and copied it into the cluster registry as registry-k3sm:6450/docker.io/library/nginx:1.27.")
+        let warned = ImageStoreText.pulled(nginx, node: "summit", output: "pulled docker.io/library/nginx:1.27\n",
                                            warning: "k3sm image pull: warning: the copy was not written: no route\n")
-        #expect(warned.hasPrefix("Pulled docker.io/library/nginx:1.27 on node studio, but its copy in the cluster registry was not written:"))
+        #expect(warned.hasPrefix("Pulled docker.io/library/nginx:1.27 on node summit, but its copy in the cluster registry was not written:"))
         #expect(warned.contains("no route"))
     }
 }

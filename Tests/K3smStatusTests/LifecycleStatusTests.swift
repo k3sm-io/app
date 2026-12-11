@@ -37,7 +37,7 @@ struct TolerantEnumTests {
         #expect(!report.nodeDaemonRunning)
         #expect(report.stoppedBy == StoppedBy(actor: "scheduler", reason: "nightly window", at: "2027-01-01T00:00:00Z", phase: "mothballed"))
         #expect(report.workers == [StatusWorker(name: "node-c", role: "witness", version: "v1.38.0+k3sm.0.9.0")])
-        #expect(report.joinTarget == "studio.local:9345")
+        #expect(report.joinTarget == "server.local:9345")
     }
 
     @Test("unknown words land on defined fallbacks")

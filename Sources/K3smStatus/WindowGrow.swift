@@ -56,8 +56,8 @@ extension WindowFrame {
     }
 
     /// The frame an already-placed window takes when its minimum rises (the
-    /// inspector, the badge or the hidden panel's buttons edge widening it): a frame narrower or shorter than `minimum` grows
-    /// to exactly that minimum, one already at or past it is returned
+    /// inspector coming to be drawn, or the panel shown again): a frame
+    /// narrower or shorter than `minimum` grows to exactly that minimum, one already at or past it is returned
     /// unchanged. Growth keeps the frame's left and top edges, then moves the
     /// frame back onto `visible` (the screen's visible frame, nil when the
     /// window is on no screen) as `restore` does: a frame the minimum makes

@@ -150,8 +150,8 @@ struct WorkloadsSelectionTests {
 
     @Test("the search matches the node a pod runs on")
     func searchMatchesNode() {
-        let pods = [testPod("a", node: "mac-a"), testPod("b", node: "studio-2"), testPod("c")]
-        #expect(WorkloadsDisplay.visible(pods, query: "STUDIO", ownNode: "mac-a").map(\.name) == ["b"])
+        let pods = [testPod("a", node: "mac-a"), testPod("b", node: "summit-2"), testPod("c")]
+        #expect(WorkloadsDisplay.visible(pods, query: "SUMMIT", ownNode: "mac-a").map(\.name) == ["b"])
         #expect(WorkloadsDisplay.visible(pods, query: "this mac", ownNode: "mac-a").map(\.name) == ["a"])
         #expect(WorkloadsDisplay.visible(pods, query: "mac-a", ownNode: "mac-a").map(\.name) == ["a"])
         #expect(WorkloadsDisplay.visible(pods, query: "-", ownNode: "mac-a").map(\.name) == ["a", "b"])
