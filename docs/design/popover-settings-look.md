@@ -169,11 +169,12 @@ pane's "Version" bullet becomes the corner line.
 ### Part 3: the accent colour
 
 **The catalog's contents.** `Resources/Assets.car` holds one colour set, `AccentColor`, with
-two sRGB entries: `#011389` for any appearance and `#7d97ff` for the dark appearance
-(`luminosity: dark`). That is the pair `Palette.navy` spells in code (light #011389, 14.43:1
-on white and 12.21:1 on #ececec; dark #7d97ff, 6.15:1 on #1e1e1e and 4.73:1 on #323232), so
-the controls AppKit tints, the strip's icons, the Pods chip and the Settings eyebrows are one
-navy in each mode. The brighter `Palette.accent` (#022ffb) was the first pair; on a filled
+two sRGB entries: `#011389` for any appearance and `#4a69ec` for the dark appearance
+(`luminosity: dark`). That is the pair `Palette.controlAccent` spells in code (light #011389,
+14.43:1 on white; dark #4a69ec, which carries a white label at 4.64:1 and is 3.59:1 on the
+#1e1e1e window and at least 3.13:1 on a table's rows). The dark value is a deeper blue than
+`Palette.navy`'s #7d97ff because AppKit labels a filled accent in white, and white on #7d97ff
+is only 2.71:1; in light the two are the same navy. The brighter `Palette.accent` (#022ffb) was the first pair; on a filled
 control beside the navy it read as a second blue, so it stays on the marks and hairlines. The
 compiled file is 18,504 bytes.
 
