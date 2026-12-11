@@ -858,8 +858,8 @@ still cordoned after that, the window says so and leaves the rest to you:
 `sudo k3sm start` in Terminal finishes it. Any other failure is shown as a
 failed start, with no second try.
 
-These actions need a k3sm release that has `k3sm stop` (any release after
-0.1.7). With an older k3sm, or one that fails those checks, the menu does not
+These actions need a k3sm release that has `k3sm stop` (k3sm 0.2.0 or
+later). With an older k3sm, or one that fails those checks, the menu does not
 show them and the window says why; `sudo k3sm stop` and `sudo k3sm start` work
 in Terminal either way. Like installing, they need an administrator account
 and a release build of the app, or a build from source in developer mode.
