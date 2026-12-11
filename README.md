@@ -971,8 +971,6 @@ The **Updates** pane (see [The managed update](#the-managed-update)):
     minute after launch, then once a day, spread a little so Macs do not ask
     together, and twice as long under Low power. Off, the app sends nothing
     unless you click Check Now.
-  - **Download app updates when available** (on at first) is kept for the
-    download that follows a found release.
   - The check is one `GET` of a fixed URL on github.com, over https only,
     with the user agent `k3sm-app` and no version, no query string, no cookie
     and no cache; every redirect must stay on GitHub's release hosts. While the

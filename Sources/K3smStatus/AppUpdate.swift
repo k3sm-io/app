@@ -342,6 +342,14 @@ public enum AppUpdateFollowUp: Equatable, Sendable {
     case notify(String)
     case download(String)
 
+    /// Whether the Updates pane shows the "Download app updates when
+    /// available" checkbox. It is hidden while the app has no downloader:
+    /// the `.download` follow-up is only logged, so the checkbox would
+    /// promise a download that does not happen. `pref.downloadAppUpdates`
+    /// and the follow-up stay as they are, so showing it again is this one
+    /// value.
+    public static let downloadSettingShown = false
+
     public static func decide(_ state: AppUpdateState, downloadOn: Bool, notifyOn: Bool, notified: String?) -> [AppUpdateFollowUp] {
         guard case .available(let release, let download) = state else { return [] }
         var steps: [AppUpdateFollowUp] = []
