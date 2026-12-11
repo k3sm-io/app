@@ -2,7 +2,7 @@
 # Copyright The k3sm Authors.
 # SPDX-License-Identifier: Apache-2.0
 #
-# run-acceptance.sh -- runs every hack/acceptance/B<n>.sh gate and reports
+# run-acceptance.sh -- runs every hack/acceptance/<name>.sh gate and reports
 # each one's verdict by name. hack/ci.sh calls it (ci.sh --acceptance runs
 # only this stage).
 #
@@ -17,7 +17,7 @@
 # A gate that cannot run hermetically declares it itself, before doing any
 # work:
 #
-#   echo "B<n> gate: LAB-PENDING: not a pass (<what it needs>)" >&2
+#   echo "<name> gate: LAB-PENDING: not a pass (<what it needs>)" >&2
 #   exit 3
 #
 # The runner exits 1 on any failure and when it finds no gate at all (a run
@@ -32,7 +32,7 @@
 # runs swift test itself. The assertion is the same either way.
 #
 # Usage:
-#   hack/run-acceptance.sh [--dir <dir>]   run every B*.sh in <dir>
+#   hack/run-acceptance.sh [--dir <dir>]   run every *.sh in <dir>
 #                                          (default hack/acceptance)
 #   hack/run-acceptance.sh --self-test     prove the verdicts with fixtures,
 #                                          a planted failing gate among them
@@ -49,7 +49,7 @@ usage() {
 	exit 2
 }
 
-# run_gates <dir>: runs every B*.sh in <dir>, prints one line per gate and a
+# run_gates <dir>: runs every *.sh in <dir>, prints one line per gate and a
 # summary naming every lab-pending and failed gate, and returns 1 on any
 # failure or an empty directory.
 run_gates() {
@@ -57,7 +57,7 @@ run_gates() {
 	local passed="" pending="" failed=""
 	[ -d "$dir" ] || { echo "FAIL: no acceptance directory at $dir"; return 1; }
 	logs="$(mktemp -d)"
-	for f in "$dir"/B*.sh; do
+	for f in "$dir"/*.sh; do
 		[ -f "$f" ] || continue
 		n=$((n + 1))
 		name="$(basename "$f" .sh)"
@@ -85,7 +85,7 @@ run_gates() {
 	done
 	rm -rf "$logs"
 	if [ "$n" = 0 ]; then
-		echo "FAIL: no acceptance gate (B*.sh) in $dir"
+		echo "FAIL: no acceptance gate (*.sh) in $dir"
 		return 1
 	fi
 	echo "    passed:${passed:- none}"
@@ -117,30 +117,30 @@ self_test() {
 		mkdir -p "$1"
 		printf '#!/usr/bin/env bash\n%s\n' "$3" > "$1/$2.sh"
 	}
-	gate "$st/green" B1 'echo ok; exit 0'
-	gate "$st/green" B2 'echo "B2 gate: LAB-PENDING: not a pass (needs a GUI session)" >&2; exit 3'
-	expect "a pass and a lab-pending gate are green" 0 "lab-pending (not a pass): B2" "$st/green"
-	grep -qF "passed: B1" "$st/a pass and a lab-pending gate are green.out" \
-		|| { echo "SELF-TEST FAIL: B1 not listed as passed"; exit 1; }
+	gate "$st/green" gate-1 'echo ok; exit 0'
+	gate "$st/green" gate-2 'echo "gate-2 gate: LAB-PENDING: not a pass (needs a GUI session)" >&2; exit 3'
+	expect "a pass and a lab-pending gate are green" 0 "lab-pending (not a pass): gate-2" "$st/green"
+	grep -qF "passed: gate-1" "$st/a pass and a lab-pending gate are green.out" \
+		|| { echo "SELF-TEST FAIL: gate-1 not listed as passed"; exit 1; }
 
-	gate "$st/planted" B1 'echo ok; exit 0'
-	gate "$st/planted" B9 'echo "planted failure"; exit 1'
-	expect "a planted failing gate reds the runner" 1 "acceptance gates failed: B9" "$st/planted"
+	gate "$st/planted" gate-1 'echo ok; exit 0'
+	gate "$st/planted" gate-9 'echo "planted failure"; exit 1'
+	expect "a planted failing gate reds the runner" 1 "acceptance gates failed: gate-9" "$st/planted"
 	grep -qF "| planted failure" "$st/a planted failing gate reds the runner.out" \
 		|| { echo "SELF-TEST FAIL: the failing gate's output was not shown"; exit 1; }
 
-	gate "$st/exit3" B3 'echo "cannot run"; exit 3'
-	expect "exit 3 without LAB-PENDING is a failure" 1 "B3: FAIL (exit 3)" "$st/exit3"
+	gate "$st/exit3" gate-3 'echo "cannot run"; exit 3'
+	expect "exit 3 without LAB-PENDING is a failure" 1 "gate-3: FAIL (exit 3)" "$st/exit3"
 
-	gate "$st/text0" B4 'echo "LAB-PENDING"; exit 0'
-	expect "LAB-PENDING with exit 0 is a failure" 1 "B4: FAIL (exit 0)" "$st/text0"
+	gate "$st/text0" gate-4 'echo "LAB-PENDING"; exit 0'
+	expect "LAB-PENDING with exit 0 is a failure" 1 "gate-4: FAIL (exit 0)" "$st/text0"
 
-	gate "$st/text1" B5 'echo "LAB-PENDING"; exit 1'
-	expect "LAB-PENDING with exit 1 is a failure" 1 "B5: FAIL (exit 1)" "$st/text1"
+	gate "$st/text1" gate-5 'echo "LAB-PENDING"; exit 1'
+	expect "LAB-PENDING with exit 1 is a failure" 1 "gate-5: FAIL (exit 1)" "$st/text1"
 
-	gate "$st/later" B6 'exit 1'
-	gate "$st/later" B7 'exit 0'
-	expect "a failure does not stop the later gates" 1 "B7: pass" "$st/later"
+	gate "$st/later" gate-6 'exit 1'
+	gate "$st/later" gate-7 'exit 0'
+	expect "a failure does not stop the later gates" 1 "gate-7: pass" "$st/later"
 
 	# A gate that reads a shared event stream: it runs no swift test (a swift
 	# first on PATH records any call and fails), and when a suite it owns
@@ -162,12 +162,12 @@ for i in \$(seq 60); do echo \"later line \$i\"; done
 suite_passed \"\$tmp/results.tsv\" '$3' || { echo 'FAIL: suite $3 did not run and pass'; exit 1; }
 echo ok"
 	}
-	stream_gate "$st/stream" B1 "good suite"
-	stream_gate "$st/stream" B8 "bad suite"
+	stream_gate "$st/stream" gate-1 "good suite"
+	stream_gate "$st/stream" gate-8 "bad suite"
 	PATH="$st/bin:$PATH" K3SM_APP_TEST_EVENTS="$fixture" \
-		expect "a gate owning a failed suite names its failing tests" 1 "acceptance gates failed: B8" "$st/stream"
+		expect "a gate owning a failed suite names its failing tests" 1 "acceptance gates failed: gate-8" "$st/stream"
 	out="$st/a gate owning a failed suite names its failing tests.out"
-	grep -qF "B1: pass" "$out" || { echo "SELF-TEST FAIL: the gate owning a passing suite did not pass"; cat "$out"; exit 1; }
+	grep -qF "gate-1: pass" "$out" || { echo "SELF-TEST FAIL: the gate owning a passing suite did not pass"; cat "$out"; exit 1; }
 	for t in 'FAILED TEST: test "fails"' 'FAILED TEST: test "throws"' 'FAILED TEST: suite "bad suite"'; do
 		grep -qF "        $t" "$out" || { echo "SELF-TEST FAIL: the runner did not name $t"; cat "$out"; exit 1; }
 	done
@@ -179,7 +179,7 @@ echo ok"
 
 	# A shared stream of a shape the reader does not know reds the gate.
 	sed 's/"kind":"testSkipped"/"kind":"testVanished"/' "$fixture" > "$st/odd.jsonl"
-	stream_gate "$st/odd" B1 "good suite"
+	stream_gate "$st/odd" gate-1 "good suite"
 	PATH="$st/bin:$PATH" K3SM_APP_TEST_EVENTS="$st/odd.jsonl" \
 		expect "an unknown stream shape reds the gate" 1 "unrecognised event kind" "$st/odd"
 
@@ -194,14 +194,14 @@ for i in $(seq 80); do echo "noise $i"; done
 exit 1
 FAKE
 	chmod 755 "$st/bin2/swift"
-	stream_gate "$st/died" B1 "good suite"
+	stream_gate "$st/died" gate-1 "good suite"
 	PATH="$st/bin2:$PATH" K3SM_APP_TEST_EVENTS="" \
 		expect "a run that died names the log's failure line" 1 "FAILED TEST:     error: K3smStatusTests reported failures" "$st/died"
 
 	# Every real gate reads the suite through app_test_results; the one other
 	# swift test allowed is the Start gate's run against its fake CLI, which needs an
 	# environment of its own.
-	for f in hack/acceptance/B*.sh; do
+	for f in hack/acceptance/*.sh; do
 		grep -qF "app_test_results \"\$tmp\"" "$f" \
 			|| { echo "SELF-TEST FAIL: $f does not read the suite through app_test_results"; exit 1; }
 		swiftlines="$(grep -E '^[[:space:]]*swift test' "$f" || true)"

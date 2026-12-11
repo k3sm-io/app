@@ -2,7 +2,7 @@
 # Copyright The k3sm Authors.
 # SPDX-License-Identifier: Apache-2.0
 #
-# B485.sh -- the gate for the status item's menu actions, the login-time
+# status-item-menu.sh -- the gate for the status item's menu actions, the login-time
 # stopped notification and the tolerant status decoder.
 #
 #   1. swift test, and the suites and tests this build owns must have run and
@@ -140,4 +140,4 @@ n="$(grep -c 'CLIProcess.run(' Sources/K3smApp/AppModel.swift || true)"
 grep -q 'TrustedCLI(' Sources/K3smApp/AppModel.swift || { echo "FAIL: AppModel does not build a TrustedCLI"; exit 1; }
 echo "    ok"
 
-echo "B485: green"
+echo "status-item-menu: green"
