@@ -646,6 +646,7 @@ echo "==> hack/release/sign-and-notarize.sh --self-test"
 bash hack/release/sign-and-notarize.sh --self-test > "$tmp/sign-selftest.log" 2>&1 \
 	|| { echo "FAIL: sign-and-notarize.sh --self-test"; cat "$tmp/sign-selftest.log"; exit 1; }
 tail -n 1 "$tmp/sign-selftest.log" | sed 's/^/    /'
+echo "==> hack/release/sign-index.sh --self-test"; bash hack/release/sign-index.sh --self-test > "$tmp/sign-index-selftest.log" 2>&1 || { echo "FAIL: sign-index.sh --self-test"; cat "$tmp/sign-index-selftest.log"; exit 1; }
 
 echo "==> hack/release/release.sh --self-test"
 bash hack/release/release.sh --self-test > "$tmp/release-selftest.log" 2>&1 \

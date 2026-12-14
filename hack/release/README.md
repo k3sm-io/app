@@ -236,6 +236,43 @@ app. The script signs, notarizes and uploads nothing.
   checks that an unreadable directory and a hard-linked executable stop the
   run before any file is signed. It needs no identity, notary profile or
   terminal. `hack/ci.sh` runs it.
+- `sign-index.sh --in <index.json> --out <dir>/k3sm_<version>_release-index.p7m
+  --identity "Developer ID Application: <name> (<TEAMID>)" --team-id <TEAMID>`
+  signs the release index. It refuses unless `--in` is a readable regular file
+  of at most 64 KiB, `--out` does not exist, is named exactly
+  `k3sm_<version>_release-index.p7m` and sits in a directory owned by the user
+  with mode 0700, and the identity ends in `(<TEAMID>)`. It compiles
+  `hack/release-index-cms/sign-index.swift` and `der.swift` into a private work
+  directory; `sign-index.swift sign` takes the one keychain identity whose
+  certificate common name is the `--identity` string (none or several is a
+  refusal) and writes CMS SignedData with `CMSEncoder`: one signer, the
+  content attached, SHA-256, and the chain with its root
+  (`kCMSCertificateChainWithRootOrFail`), so the message carries the leaf,
+  the Developer ID intermediate and the Apple root that `ReleaseIndexVerifier`
+  requires as a chain of exactly three (the verifier trusts the root from the
+  system anchor store, not from the message). The signature value is then
+  timestamped through `http://timestamp.apple.com/ts01` (RFC 3161; the
+  request carries only a SHA-256 hash, the service offers no https; 10 s
+  connect and 30 s total timeouts, one retry): the reply's status must be
+  granted and the token's message imprint must equal the hash sent before
+  `der.swift add-token` adds the token to the signer as its unsigned
+  `id-aa-timeStampToken` attribute. Before writing it checks the result: at
+  most 262144 bytes, SHA-256 the only digest algorithm, attached `id-data`
+  content, three certificates, exactly one signer with exactly one timestamp
+  token, and `security cms -D` extracting content byte-identical to `--in`.
+  The file is written to a temporary name in the `--out` directory with mode
+  0644 and then linked to the `--out` name, which never replaces an existing
+  file. Any failure leaves no `--out` file. It does not run the trust
+  verification; `release.sh` step 9 does, with `k3sm-verify-index`. It never
+  exports, prints or copies key material and never reads a password; the
+  system may ask the person at the Mac to allow the key's use.
+- `sign-index.sh --self-test` replaces the keychain signer with a throwaway
+  `openssl cms` chain (streamed, so the definite-length rewrite is exercised)
+  and `curl` with a local `openssl ts -reply` authority, and checks the happy
+  path and every refusal: the attended checks, each argument check, a signer
+  failure, a failed request (retried once), a rejected reply, a token over a
+  different hash, and a SHA-1, two-signer or wrong-content result. It needs no
+  keychain, network or terminal. `hack/ci.sh` runs it.
 - `make-dmg.sh <k3sm.app> <out.dmg>` builds the image from an unsigned or
   ad-hoc signed app too, for local testing.
 - `release.sh --self-test` runs every step above with fakes for `codesign`,
@@ -252,6 +289,7 @@ app. The script signs, notarizes and uploads nothing.
   keychain profile `k3sm-notary`. Scripts name the profile; they never read
   the key.
 - `release.sh` (outside `--rehearsal`, `--plan` and `--self-test`),
-  `sign-and-notarize.sh` (outside `--self-test`) and `publish.sh` refuse to
+  `sign-and-notarize.sh` and `sign-index.sh` (outside `--self-test`) and
+  `publish.sh` refuse to
   run when `CLAUDECODE` or `K3SM_AUTO` is set, or without a terminal. Do not
   work around the refusal.
