@@ -13,10 +13,16 @@ yourself, in a terminal, from a clean k3sm checkout at the release tag:
 hack/release/release.sh --version vX.Y.Z --stage-dir <dir> \
   --cp-build <dir> --ldflags <flags> \
   --identity "Developer ID Application: <name> (<TEAMID>)" --team-id <TEAMID> \
-  --notes-file <file> [--repo <owner/name>] [--k3sm-dir <k3sm checkout>]
+  --notes-file <file> [--repo <owner/name>] [--k3sm-dir <k3sm checkout>] \
+  [--minimum-macos <v> --minimum-supported-tag <tag>]
 ```
 
-`--k3sm-dir` defaults to `../k3sm` beside this repo. In order, it:
+`--k3sm-dir` defaults to `../k3sm` beside this repo. A final release of
+v0.3.0 or later carries a signed release index and needs
+`--minimum-macos` (the index's `minimumMacOS`, `MAJOR[.MINOR[.PATCH]]`) and
+`--minimum-supported-tag` (a final tag at or below `--version`); any other
+release refuses both, and a release candidate carries no index from this
+script. In order, it:
 
 1. runs the k3sm checkout's `hack/release/publish.sh --through-verify`,
    which stages, signs, verifies and packages the k3sm tree at
@@ -42,9 +48,36 @@ hack/release/release.sh --version vX.Y.Z --stage-dir <dir> \
    root holding only `k3sm.app` and the `Applications` link, the checks of
    step 4 again, the app's signature, staple and compiled Team ID pin, and no
    `K3smTeamID` in its `Info.plist`
-7. runs `publish.sh --upload --disk-image <the image>`, which checks the
-   seal, the tree and the image again before the draft release, then
-   verifies the draft and promotes it
+7. for a final release of v0.3.0 or later (a release candidate and an
+   earlier tag skip steps 7 to 9): builds `k3sm-write-index` and
+   `k3sm-verify-index` (`swift build -c release --product ...`, under the
+   scrubbed environment), then writes the stable index document
+   `<stage-dir>.index/k3sm_<version>_release-index.json` into a new private
+   (0700) directory, from the tag, the current UTC second as `issuedAt`
+   (taken once the image is final), the two minimums, the image (the writer
+   hashes and sizes it), the archive `k3sm_<version>_darwin_arm64.tar.gz`
+   with the seal's `tarball_sha256`, and the seal's
+   `payload_manifest_sha256`
+8. runs `hack/release/sign-index.sh --in <json> --out
+   <stage-dir>.index/k3sm_<version>_release-index.p7m --identity <identity>
+   --team-id <TEAMID>`. When that script is missing or not executable the run
+   stops, naming it, before anything is signed or uploaded (it is checked
+   before step 1)
+9. runs `k3sm-verify-index <p7m> --team-id <TEAMID> --kind stable
+   --expect-tag <tag>`, refuses on a non-zero exit, and refuses unless its
+   printed `tag`, `issuedAt`, `image.sha256`, `image.size`, `archive.sha256`
+   and `payloadManifest.sha256` are exactly the values step 7 wrote and its
+   `p7m.sha256` is the file's SHA-256
+10. runs `publish.sh --upload --disk-image <the image>`, with `--release-index
+   <the .p7m>` when steps 7 to 9 ran, which checks the seal, the tree, the
+   image and the index again before the draft release, then verifies the
+   draft and promotes it
+
+`hack/release/release.sh --plan --version <tag>` prints `index_step=yes|no`
+(yes exactly for a final release of v0.3.0 or later) and
+`index_signer=present|missing` (whether `hack/release/sign-index.sh` exists
+and is executable). It builds, signs and fetches nothing, and like the
+rehearsal it runs in automated sessions.
 
 Any failure stops the run before the upload. `publish.sh --upload` repeats
 every image check itself, so the checks here fail early and with a clearer
@@ -57,7 +90,8 @@ The unsigned mode automated sessions and test machines use:
 
 ```sh
 hack/release/release.sh --rehearsal --version vX.Y.Z \
-  [--k3sm-dir <dir>] [--ldflags <flags>] [--out-dir <dir>] [--stub-payload]
+  [--k3sm-dir <dir>] [--ldflags <flags>] [--out-dir <dir>] [--stub-payload] \
+  [--minimum-macos <v>] [--minimum-supported-tag <tag>]
 ```
 
 It runs the k3sm checkout's `hack/release/stage.sh` (ad-hoc signed, stamped
@@ -68,7 +102,14 @@ it requires an ad-hoc signature (`codesign -dv` reports `Signature=adhoc`, no
 `Authority` and no Team ID) and no compiled Team ID stamp. Last, it writes
 `k3sm_<version>_checksums.txt` beside the image, holding the image's line in
 the release's checksums format (`<sha256>  <name>`), and runs
-`verify-release.sh --image` on the two. Every script it
+`verify-release.sh --image` on the two. For a final tag of v0.3.0 or later
+it then builds `k3sm-write-index` and writes the stable index document into
+`<out-dir>/index` for its shape only, from real values: the rehearsal
+image's bytes (through a hard link under the release image name, removed
+afterwards), a tarball of the staged tree written beside it, and the tree's
+`PAYLOAD-SHA256`; the minimums default to `Package.swift`'s macOS version
+and the tag itself. It never calls `sign-index.sh` or `k3sm-verify-index`.
+Every script it
 starts runs under `env -i` with only `PATH`, `HOME`, `TMPDIR`,
 `DEVELOPER_DIR` and the Go toolchain locations, so no identity, Team ID,
 notary or keychain setting reaches them. The output is
@@ -81,8 +122,8 @@ volume UUIDs and timestamps into every image. The image's sha256 is therefore
 recorded per build, in the checksums file, and the image is checked by its
 contents, never by comparing digests across builds.
 
-The rehearsal has no path to `publish.sh`, `gh`, `sign-and-notarize.sh` or a
-Developer ID signature. Its app pins no Team ID, so the app's root step
+The rehearsal has no path to `publish.sh`, `gh`, `sign-and-notarize.sh`,
+`sign-index.sh`, `k3sm-verify-index` or a Developer ID signature. Its app pins no Team ID, so the app's root step
 refuses to install from it; install the staged tree through the CLI instead
 (`sudo <out-dir>/stage/k3sm install`).
 
@@ -163,8 +204,9 @@ app. The script signs, notarizes and uploads nothing.
 - `make-dmg.sh <k3sm.app> <out.dmg>` builds the image from an unsigned or
   ad-hoc signed app too, for local testing.
 - `release.sh --self-test` runs every step above with fakes for `codesign`,
-  `notarytool`, `stapler`, `spctl`, `hdiutil`, `gh`, `verify-release.sh` and
-  the k3sm scripts.
+  `notarytool`, `stapler`, `spctl`, `hdiutil`, `gh`, `swift`,
+  `k3sm-write-index`, `k3sm-verify-index`, `sign-index.sh`,
+  `verify-release.sh` and the k3sm scripts.
 
 ## Credentials
 
@@ -174,7 +216,7 @@ app. The script signs, notarizes and uploads nothing.
 - The notary credential is an App Store Connect API key stored under the
   keychain profile `k3sm-notary`. Scripts name the profile; they never read
   the key.
-- `release.sh` (outside `--rehearsal` and `--self-test`),
+- `release.sh` (outside `--rehearsal`, `--plan` and `--self-test`),
   `sign-and-notarize.sh` (outside `--self-test`) and `publish.sh` refuse to
   run when `CLAUDECODE` or `K3SM_AUTO` is set, or without a terminal. Do not
   work around the refusal.
