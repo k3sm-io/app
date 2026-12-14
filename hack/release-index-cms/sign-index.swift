@@ -18,11 +18,24 @@ limitations under the License.
 // tool, not part of the package: the script compiles it into its private work
 // directory and runs it from there.
 //
-//   sign <common-name> <in> <out>  sign <in> with the one keychain identity
+//   sign <common-name> <team-id> <in> <out>
+//                                  sign <in> with the one keychain identity
 //                                  whose certificate common name is exactly
-//                                  <common-name>: CMS SignedData, one signer,
-//                                  the content attached, SHA-256, the chain
-//                                  with its root; written definite-length
+//                                  <common-name>, once its certificate passes
+//                                  the Developer ID checks below: CMS
+//                                  SignedData, one signer, the content
+//                                  attached, SHA-256, the chain with its root;
+//                                  written definite-length
+//   check-cert <der> <team-id> [<unix-time>]
+//                                  run the Developer ID checks on one
+//                                  certificate at <unix-time> (default now):
+//                                  within its validity period, carrying the
+//                                  Developer ID Application leaf marker
+//                                  extension 1.2.840.113635.100.6.1.13, and
+//                                  with exactly one subject OU, equal to
+//                                  <team-id>; prints ok or names each failed
+//                                  check, and no certificate data beyond the
+//                                  common name
 //   normalize <in> <out>           rewrite BER (indefinite lengths,
 //                                  constructed OCTET STRINGs) as
 //                                  definite-length encoding
@@ -265,7 +278,104 @@ func commonName(_ identity: SecIdentity) -> String? {
     return name as String
 }
 
-func sign(commonName wanted: String, _ input: String, _ output: String) {
+let idDeveloperIDApplication = "1.2.840.113635.100.6.1.13"
+let idCommonName = "2.5.4.3"
+let idOrganizationalUnit = "2.5.4.11"
+
+/// UTCTime (YYMMDDHHMMSSZ) or GeneralizedTime (YYYYMMDDHHMMSSZ), UTC only.
+func certificateTime(_ node: Node) -> Date? {
+    let text = String(decoding: node.value, as: UTF8.self)
+    let width: Int
+    switch node.tag {
+    case 0x17: width = 2
+    case 0x18: width = 4
+    default: return nil
+    }
+    guard text.count == width + 11, text.hasSuffix("Z") else { return nil }
+    let digits = Array(text.dropLast())
+    guard digits.allSatisfy({ $0.isASCII && $0.isNumber }) else { return nil }
+    func field(_ from: Int, _ count: Int) -> Int { Int(String(digits[from..<from + count]))! }
+    var year = field(0, width)
+    if width == 2 { year += year >= 50 ? 1900 : 2000 }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "UTC")!
+    let parts = DateComponents(year: year, month: field(width, 2), day: field(width + 2, 2),
+                               hour: field(width + 4, 2), minute: field(width + 6, 2), second: field(width + 8, 2))
+    guard calendar.date(from: parts) != nil, parts.isValidDate(in: calendar) else { return nil }
+    return calendar.date(from: parts)
+}
+
+/// The values of every subject attribute of the given type, as text.
+func subjectValues(_ subject: Node, _ type: String) -> [String] {
+    subject.children.flatMap { rdn in
+        rdn.children.compactMap { attribute -> String? in
+            let parts = attribute.children
+            guard parts.count == 2, oid(parts[0]) == type else { return nil }
+            return String(decoding: parts[1].value, as: UTF8.self)
+        }
+    }
+}
+
+/// The TBSCertificate's subject, validity and extension OIDs.
+func certificateFields(_ der: [UInt8]) -> (subject: Node, validity: [Node], extensions: [String]) {
+    var i = 0
+    let certificate = parse(der, &i).children
+    guard i == der.count, certificate.count == 3, certificate[0].tag == 0x30 else { fail("not an X.509 certificate") }
+    let tbs = certificate[0].children
+    let base = tbs.first?.tag == 0xA0 ? 1 : 0
+    guard tbs.count >= base + 6, tbs[base + 3].tag == 0x30, tbs[base + 4].tag == 0x30 else {
+        fail("the certificate has the wrong shape")
+    }
+    let validity = tbs[base + 3].children
+    guard validity.count == 2 else { fail("the certificate's validity has the wrong shape") }
+    var extensions: [String] = []
+    if let wrapper = tbs.first(where: { $0.tag == 0xA3 }) {
+        guard let list = wrapper.children.first, list.tag == 0x30 else { fail("the certificate's extensions have the wrong shape") }
+        extensions = list.children.map { ext in
+            guard let id = ext.children.first else { fail("an empty certificate extension") }
+            return oid(id)
+        }
+    }
+    return (tbs[base + 4], validity, extensions)
+}
+
+/// The certificate's subject common name, the one certificate field the
+/// refusals print.
+func certificateCommonName(_ der: [UInt8]) -> String {
+    subjectValues(certificateFields(der).subject, idCommonName).first ?? "(no common name)"
+}
+
+/// The Developer ID checks `sign` requires of the identity's certificate:
+/// one line per failed check, naming it and nothing of the certificate.
+func developerIDProblems(_ der: [UInt8], teamID: String, at now: Date) -> [String] {
+    let fields = certificateFields(der)
+    var problems: [String] = []
+    if let notBefore = certificateTime(fields.validity[0]), let notAfter = certificateTime(fields.validity[1]) {
+        if now < notBefore { problems.append("validity: the certificate is not yet valid") }
+        if now > notAfter { problems.append("validity: the certificate has expired") }
+    } else {
+        problems.append("validity: the certificate's validity period is unreadable")
+    }
+    if !fields.extensions.contains(idDeveloperIDApplication) {
+        problems.append("marker: the certificate lacks the Developer ID Application extension \(idDeveloperIDApplication)")
+    }
+    if subjectValues(fields.subject, idOrganizationalUnit) != [teamID] {
+        problems.append("team: the certificate's subject OU is not exactly the Team ID \(teamID)")
+    }
+    return problems
+}
+
+func checkCertificate(_ path: String, teamID: String, at now: Date) {
+    let der = read(path)
+    let problems = developerIDProblems(der, teamID: teamID, at: now)
+    let name = certificateCommonName(der)
+    guard problems.isEmpty else {
+        fail("the certificate \"\(name)\" fails the Developer ID checks:\n" + problems.map { "  " + $0 }.joined(separator: "\n"))
+    }
+    print("ok: \"\(name)\"")
+}
+
+func sign(commonName wanted: String, teamID: String, _ input: String, _ output: String) {
     let content = read(input)
     guard !content.isEmpty else { fail("empty content: \(input)") }
     let query: [String: Any] = [
@@ -282,6 +392,15 @@ func sign(commonName wanted: String, _ input: String, _ output: String) {
     let matches = identities.filter { commonName($0) == wanted }
     guard matches.count == 1, let identity = matches.first else {
         fail("\(matches.count) identities have the common name \"\(wanted)\"; exactly 1 is required")
+    }
+    var leaf: SecCertificate?
+    guard SecIdentityCopyCertificate(identity, &leaf) == errSecSuccess, let leaf else {
+        fail("cannot read the certificate of \"\(wanted)\"")
+    }
+    let problems = developerIDProblems(Array(SecCertificateCopyData(leaf) as Data), teamID: teamID, at: Date())
+    guard problems.isEmpty else {
+        fail("the identity \"\(wanted)\" fails the Developer ID checks; nothing was signed:\n"
+            + problems.map { "  " + $0 }.joined(separator: "\n"))
     }
     var created: CMSEncoder?
     guard CMSEncoderCreate(&created) == errSecSuccess, let encoder = created else { fail("CMSEncoderCreate failed") }
@@ -307,8 +426,15 @@ func sign(commonName wanted: String, _ input: String, _ output: String) {
 
 let args = Array(CommandLine.arguments.dropFirst())
 switch args.first {
-case "sign" where args.count == 4:
-    sign(commonName: args[1], args[2], args[3])
+case "sign" where args.count == 5:
+    sign(commonName: args[1], teamID: args[2], args[3], args[4])
+case "check-cert" where args.count == 3 || args.count == 4:
+    var now = Date()
+    if args.count == 4 {
+        guard let seconds = Int(args[3]) else { fail("not a unix time: \(args[3])") }
+        now = Date(timeIntervalSince1970: TimeInterval(seconds))
+    }
+    checkCertificate(args[1], teamID: args[2], at: now)
 case "normalize" where args.count == 3:
     write(load(args[1]).normalized().encoded(), args[2])
 case "inspect" where args.count == 2:
@@ -318,5 +444,5 @@ case "reply-status" where args.count == 2:
 case "imprint" where args.count == 2:
     imprint(args[1])
 default:
-    fail("usage: sign-index.swift sign|normalize|inspect|reply-status|imprint ...")
+    fail("usage: sign-index.swift sign|check-cert|normalize|inspect|reply-status|imprint ...")
 }
