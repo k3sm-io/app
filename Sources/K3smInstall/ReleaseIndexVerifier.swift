@@ -97,7 +97,12 @@ public struct ReleaseIndexVerifier: Sendable {
     /// and the timestamp authority, the real clock, and every check, size cap
     /// and timestamp rule of `verified(p7m:expected:)`. Nothing here relaxes a
     /// check; the Team ID is the only input.
-    public static func forTeam(_ teamID: TeamID) -> ReleaseIndexVerifier {
+    ///
+    /// Release-tool SPI: only `k3sm-verify-index` imports it
+    /// (`@_spi(ReleaseTool)`), so the app and its other targets can reach the
+    /// shipped verifier only through `pinned`; a test holds that no other
+    /// source names it.
+    @_spi(ReleaseTool) public static func forTeam(_ teamID: TeamID) -> ReleaseIndexVerifier {
         ReleaseIndexVerifier(
             policy: AppUpdateTrust.indexSigner(teamID: teamID), anchors: .apple, timestampAnchors: .apple, clock: { Date() })
     }

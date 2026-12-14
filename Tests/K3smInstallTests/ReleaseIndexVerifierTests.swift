@@ -580,6 +580,53 @@ struct ReleaseIndexVerifierTests {
         #expect(calls == ["K3smInstall/ReleaseIndexVerifier.swift"])
     }
 
+    /// `ReleaseIndexVerifier.forTeam`, the shipped verifier for a Team ID the
+    /// caller names, is release-tool SPI: in the app's sources the token
+    /// `forTeam` and the `@_spi(ReleaseTool)` attribute appear only in the
+    /// verifier, whose declaration carries it, and in `k3sm-verify-index`,
+    /// which imports it with the attribute and never plainly. Its `main.swift`
+    /// reaches only the production entry, never the tests' verifier seam. So
+    /// the app's update path can reach the shipped verifier only through
+    /// `pinned`, and the compiled pin.
+    @Test func onlyTheReleaseToolCallsForTeam() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let sources = root.appendingPathComponent("Sources")
+        let files = try #require(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        #expect(files.count > 50, "the sources were not found at \(sources.path)")
+
+        let token = try Regex(#"\bforTeam\b"#)
+        let spi = try Regex(#"_spi\s*\(\s*ReleaseTool\s*\)"#)
+        let declaration = try Regex(#"^\s*@_spi\(ReleaseTool\)\s+public\s+static\s+func\s+forTeam\("#)
+        let spiImport = try Regex(#"^\s*@_spi\(ReleaseTool\)\s+import\s+K3smInstall\s*$"#)
+        let anyImport = try Regex(#"^\s*(@[\w()]+\s+)*import\s+K3smInstall\b"#)
+        let allowed: (String) -> Bool = { $0 == "K3smInstall/ReleaseIndexVerifier.swift" || $0.hasPrefix("K3smVerifyIndex/") }
+        var declarations = 0
+        var spiImports: [String] = []
+        for file in files {
+            let name = file.path.replacingOccurrences(of: sources.path + "/", with: "")
+            let lines = try String(contentsOf: file, encoding: .utf8).split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+            for line in lines {
+                if !allowed(name) {
+                    #expect(!line.contains(token), "\(name): \(line)")
+                    #expect(!line.contains(spi), "\(name): \(line)")
+                }
+                if name == "K3smInstall/ReleaseIndexVerifier.swift", line.contains(declaration) { declarations += 1 }
+                if name.hasPrefix("K3smVerifyIndex/"), line.contains(anyImport) {
+                    #expect(line.contains(spiImport), "\(name) imports K3smInstall without the release-tool SPI: \(line)")
+                    spiImports.append(name)
+                }
+            }
+            if name == "K3smVerifyIndex/main.swift" {
+                let code = lines.map { line in line.range(of: "//").map { String(line[..<$0.lowerBound]) } ?? line }
+                #expect(!code.contains { $0.contains("verifier:") || $0.contains("run(arguments:") }, "main.swift reaches the test seam")
+                #expect(code.contains { $0.contains("VerifyIndexTool.run(Array(CommandLine.arguments.dropFirst()))") })
+            }
+        }
+        #expect(declarations == 1, "forTeam is not declared @_spi(ReleaseTool) public")
+        #expect(spiImports == ["K3smVerifyIndex/VerifyIndexTool.swift"])
+    }
+
     // MARK: fuzz
 
     /// Seeded mutants of two signed indexes (bit flips, length-shaped bytes,

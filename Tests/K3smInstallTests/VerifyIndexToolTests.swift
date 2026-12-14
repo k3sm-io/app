@@ -14,11 +14,12 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
+import CryptoKit
 import Foundation
 import Security
 import Testing
 
-@testable import K3smInstall
+@_spi(ReleaseTool) @testable import K3smInstall
 import K3smStatus
 @testable import K3smVerifyIndex
 
@@ -199,6 +200,11 @@ struct VerifyIndexToolTests {
         ["f.p7m", "--team-id", "ABCDE12345", "--team-id", "ABCDE12345", "--kind", "stable"],
         ["f.p7m", "--team-id", "ABCDE12345", "--kind"],
         ["f.p7m", "--team-id", "ABCDE12345", "--kind", "stable", "--insecure"],
+        ["f.p7m", "--team-id", "ABCDE12345", "--kind", "stable", "--expect-tag"],
+        ["f.p7m", "--team-id", "ABCDE12345", "--kind", "stable", "--expect-tag", "v1", "--expect-tag", "v1"],
+        ["--team-id", "ABCDE12345", "--kind", "stable", "--"],
+        ["--team-id", "ABCDE12345", "--kind", "stable", "--", "f.p7m", "g.p7m"],
+        ["f.p7m", "--", "--team-id", "ABCDE12345", "--kind", "stable"],
     ])
     func usageErrorsExitTwo(arguments: [String]) {
         let outcome = VerifyIndexTool.run(arguments)
@@ -213,6 +219,18 @@ struct VerifyIndexToolTests {
             == .init(path: "a.p7m", teamID: Self.team, kind: .stable))
         #expect(try VerifyIndexTool.parse(["--kind", "candidate", "--tag", "v0.3.0-rc.2", "--team-id", "ABCDE12345", "a.p7m"]).get()
             == .init(path: "a.p7m", teamID: Self.team, kind: .candidate(tag: "v0.3.0-rc.2")))
+    }
+
+    @Test func expectTagAndEndOfOptionsParse() throws {
+        #expect(try VerifyIndexTool.parse(["--team-id", "ABCDE12345", "--kind", "stable", "--expect-tag", "v0.2.0", "a.p7m"]).get()
+            == .init(path: "a.p7m", teamID: Self.team, kind: .stable, expectTag: "v0.2.0"))
+        #expect(try VerifyIndexTool.parse(["--team-id", "ABCDE12345", "--kind", "candidate", "--tag", "v0.3.0-rc.2",
+                                           "--expect-tag", "v0.3.0-rc.2", "a.p7m"]).get()
+            == .init(path: "a.p7m", teamID: Self.team, kind: .candidate(tag: "v0.3.0-rc.2"), expectTag: "v0.3.0-rc.2"))
+        #expect(try VerifyIndexTool.parse(["--team-id", "ABCDE12345", "--kind", "stable", "--", "-odd.p7m"]).get()
+            == .init(path: "-odd.p7m", teamID: Self.team, kind: .stable))
+        #expect(try VerifyIndexTool.parse(["--team-id", "ABCDE12345", "--kind", "stable", "--", "--"]).get()
+            == .init(path: "--", teamID: Self.team, kind: .stable))
     }
 
     @Test func anUnreadableFileIsRefusedAtTheReadStep() {
@@ -233,6 +251,120 @@ struct VerifyIndexToolTests {
         #expect(outcome.stderr.first?.hasPrefix("REFUSE: size: ") == true)
     }
 
+    /// A final symlink, a directory and a FIFO are refused at the read step,
+    /// even when the symlink points at a signed index; the FIFO is never
+    /// waited on.
+    @Test func onlyARegularFileIsRead() throws {
+        let root = try Self.testRoot()
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("idxv2-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let link = dir.appendingPathComponent("link.p7m")
+        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: try Self.kinds("test-only-stable.p7m"))
+        let fifo = dir.appendingPathComponent("fifo.p7m")
+        #expect(mkfifo(fifo.path, 0o600) == 0)
+        let unreadable = "REFUSE: read: \(ReleaseIndexVerifierError.unreadable.description)"
+        for path in [link.path, dir.path, fifo.path] {
+            let outcome = VerifyIndexTool.run(arguments: [path, "--team-id", Self.team.value, "--kind", "stable"],
+                                              verifier: { Self.underTestRoot($0, root) })
+            #expect(outcome.exit == .refused, "\(path)")
+            #expect(outcome.stdout.isEmpty)
+            #expect(outcome.stderr == [unreadable], "\(path)")
+        }
+        // The file the symlink names is accepted when named itself.
+        let direct = VerifyIndexTool.run(arguments: [try Self.kinds("test-only-stable.p7m"), "--team-id", Self.team.value, "--kind", "stable"],
+                                         verifier: { Self.underTestRoot($0, root) })
+        #expect(direct.exit == .accepted, "\(direct.stderr)")
+    }
+
+    // MARK: the tool's own logic, under the test-only signer root
+
+    static func hex(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// `forTeam`'s policy for `team`, under the test-only signer root and
+    /// Apple's timestamp roots: what `run(arguments:verifier:)` is handed in
+    /// place of `forTeam`, so the tool can accept a fixture.
+    static func underTestRoot(_ team: TeamID, _ root: SecCertificate) -> ReleaseIndexVerifier {
+        ReleaseIndexVerifier(policy: ReleaseIndexVerifier.forTeam(team).policy, anchors: [root],
+                             timestampAnchors: appleCertificates(), clock: { Date() })
+    }
+
+    static func testRoot() throws -> SecCertificate {
+        try #require(SecCertificateCreateWithData(nil, try Data(contentsOf: URL(fileURLWithPath: try kinds("test-only-root.cer"))) as CFData))
+    }
+
+    /// The right team: the tool's whole run accepts the test-only stable and
+    /// candidate indexes, prints the field lines and then the sha256 of the
+    /// file's exact bytes, and `--expect-tag` with the decoded tag passes.
+    @Test func theRightTeamIsAcceptedThroughRun() throws {
+        let root = try Self.testRoot()
+        for (name, kind) in [("test-only-stable.p7m", ["--kind", "stable"]),
+                             ("test-only-candidate.p7m", ["--kind", "candidate", "--tag", Self.candidateTag])] {
+            let file = try Self.kinds(name)
+            let document = try Data(contentsOf: URL(fileURLWithPath: file))
+            let verified = try Self.underTestRoot(Self.team, root).verified(
+                p7m: document, expected: kind.count == 2 ? .stable : .candidate(tag: Self.candidateTag))
+            var factoryTeams: [TeamID] = []
+            let outcome = VerifyIndexTool.run(arguments: [file, "--team-id", Self.team.value] + kind) { team in
+                factoryTeams.append(team)
+                return Self.underTestRoot(team, root)
+            }
+            #expect(factoryTeams == [Self.team])
+            #expect(outcome.exit == .accepted, "\(name): \(outcome.stderr)")
+            #expect(outcome.stderr.isEmpty)
+            #expect(outcome.stdout == VerifyIndexTool.lines(verified, p7m: document))
+            #expect(outcome.stdout.count == 11)
+            #expect(outcome.stdout.first == "tag: \(verified.index.tag)")
+            #expect(outcome.stdout.last == "p7m.sha256: \(Self.hex(document))")
+            #expect(Self.hex(document).count == 64)
+
+            let bound = VerifyIndexTool.run(arguments: [file, "--team-id", Self.team.value, "--expect-tag", verified.index.tag] + kind,
+                                            verifier: { Self.underTestRoot($0, root) })
+            #expect(bound == outcome)
+        }
+    }
+
+    /// A wrong team: the tool's whole run, under the same root, refuses the
+    /// document at the leaf OU step and prints nothing on standard output.
+    @Test func aWrongTeamIsRefusedAtTheTeamStepThroughRun() throws {
+        let root = try Self.testRoot()
+        let wrong = TeamID("ZYXWV98765")!
+        let file = try Self.kinds("test-only-stable.p7m")
+        let outcome = VerifyIndexTool.run(arguments: [file, "--team-id", wrong.value, "--kind", "stable"],
+                                          verifier: { Self.underTestRoot($0, root) })
+        #expect(outcome.exit == .refused)
+        #expect(outcome.stdout.isEmpty)
+        #expect(outcome.stderr == ["REFUSE: team-ou: \(ReleaseIndexVerifierError.teamOU.description)"])
+    }
+
+    /// `--expect-tag` other than the decoded tag: refused at the tag step,
+    /// for either kind, after every verifier check passed.
+    @Test func anUnexpectedTagIsRefusedAtTheTagStep() throws {
+        let root = try Self.testRoot()
+        for (name, kind) in [("test-only-stable.p7m", ["--kind", "stable"]),
+                             ("test-only-candidate.p7m", ["--kind", "candidate", "--tag", Self.candidateTag])] {
+            let file = try Self.kinds(name)
+            let outcome = VerifyIndexTool.run(arguments: [file, "--team-id", Self.team.value, "--expect-tag", "v9.9.9\u{1B}"] + kind,
+                                              verifier: { Self.underTestRoot($0, root) })
+            #expect(outcome.exit == .refused, "\(name)")
+            #expect(outcome.stdout.isEmpty)
+            #expect(outcome.stderr.count == 1)
+            let line = outcome.stderr.first ?? ""
+            #expect(line.hasPrefix("REFUSE: tag: "), "\(line)")
+            #expect(line.hasSuffix("not the expected v9.9.9?"), "\(line)")
+        }
+    }
+
+    /// The factory's only input reaches the policy: two teams, two policies.
+    @Test func forTeamPoliciesDifferByTeam() {
+        let other = TeamID("ZYXWV98765")!
+        #expect(ReleaseIndexVerifier.forTeam(Self.team).policy != ReleaseIndexVerifier.forTeam(other).policy)
+        #expect(ReleaseIndexVerifier.forTeam(Self.team).policy == ReleaseIndexVerifier.forTeam(Self.team).policy)
+        #expect(ReleaseIndexVerifier.forTeam(other).policy == IndexSignerPolicy(teamID: other))
+    }
+
     // MARK: the accepted output
 
     /// An index the verifier accepted (under the test-only signer root, as no
@@ -245,7 +377,7 @@ struct VerifyIndexToolTests {
         let document = try Data(contentsOf: URL(fileURLWithPath: try Self.kinds("test-only-stable.p7m")))
         let verified = try verifier.verified(p7m: document, expected: .stable)
         let index = verified.index
-        #expect(VerifyIndexTool.lines(verified) == [
+        #expect(VerifyIndexTool.lines(verified, p7m: document) == [
             "tag: \(index.tag)",
             "issuedAt: \(index.issuedAt)",
             "signedAt: \(VerifyIndexTool.timestamp(verified.signedAt))",
@@ -256,6 +388,7 @@ struct VerifyIndexToolTests {
             "archive.name: \(index.k3sm.archive)",
             "archive.sha256: \(index.k3sm.archiveSHA256)",
             "payloadManifest.sha256: \(index.k3sm.payloadManifestSHA256)",
+            "p7m.sha256: \(Self.hex(document))",
         ])
         #expect(VerifyIndexTool.timestamp(Date(timeIntervalSince1970: 0)) == "1970-01-01T00:00:00Z")
     }
