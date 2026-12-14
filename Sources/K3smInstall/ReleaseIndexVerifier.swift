@@ -90,6 +90,18 @@ public struct ReleaseIndexVerifier: Sendable {
         }
     }
 
+    /// The shipped verifier for a Team ID the caller names instead of the
+    /// compiled pin: for the release step, which checks a signed index before
+    /// it is published, in a build that pins no team. Everything else is
+    /// `pinned`'s: the same policy constructor, Apple's roots for the chain
+    /// and the timestamp authority, the real clock, and every check, size cap
+    /// and timestamp rule of `verified(p7m:expected:)`. Nothing here relaxes a
+    /// check; the Team ID is the only input.
+    public static func forTeam(_ teamID: TeamID) -> ReleaseIndexVerifier {
+        ReleaseIndexVerifier(
+            policy: AppUpdateTrust.indexSigner(teamID: teamID), anchors: .apple, timestampAnchors: .apple, clock: { Date() })
+    }
+
     /// The test initializer: test roots for the signer chain and for the
     /// timestamp authority, and a clock. The shipped verifier is only
     /// `pinned`.
