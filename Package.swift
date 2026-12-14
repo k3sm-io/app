@@ -28,6 +28,8 @@ let package = Package(
         .executable(name: "k3sm-mcp", targets: ["K3smMCPServer"]),
         // The swap helper the bundle ships at Contents/Helpers/k3sm-app-update.
         .executable(name: "k3sm-app-update", targets: ["K3smAppUpdate"]),
+        // The release step's index writer; built for the release, never shipped.
+        .executable(name: "k3sm-write-index", targets: ["K3smWriteIndex"]),
     ],
     targets: [
         .target(name: "K3smStatus"),
@@ -42,6 +44,7 @@ let package = Package(
         .executableTarget(name: "K3smApp", dependencies: ["K3smStatus", "K3smInstall", "K3smHost", "K3smSwap"]),
         .executableTarget(name: "K3smAppUpdate", dependencies: ["K3smSwap", "K3smInstall", "K3smStatus"]),
         .executableTarget(name: "K3smMCPServer", dependencies: ["K3smMCP", "K3smHost", "K3smInstall", "K3smStatus"]),
+        .executableTarget(name: "K3smWriteIndex", dependencies: ["K3smStatus"]),
         .testTarget(
             name: "K3smStatusTests",
             dependencies: ["K3smStatus", "K3smMCP"],
