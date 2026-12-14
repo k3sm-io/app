@@ -5,6 +5,7 @@
 # verify-release.sh -- check the app's disk image the way a user receives it.
 #
 #   hack/release/verify-release.sh <tag> [--repo <owner/name>] [--team-id <TEAMID>]
+#                                  [--verify-index-tool <k3sm-verify-index>]
 #   hack/release/verify-release.sh --image <file.dmg> --checksums <file>
 #                                  [--team-id <TEAMID>]
 #   hack/release/verify-release.sh --stable-url [--repo <owner/name>]
@@ -17,6 +18,15 @@
 # local image against a local checksums file the same way; release.sh
 # --rehearsal runs it on the rehearsal image.
 #
+# A final tag of v0.3.0 or later (the releases that carry a signed release
+# index; a release candidate and an earlier tag carry none, and keep checks 1
+# to 7 only) also downloads k3sm_<version>_release-index.p7m and its alias
+# k3sm_release-index.p7m, and runs checks 8 to 11 below after 1 to 7. It needs
+# --team-id, the Team ID the index's signer must belong to, and fails without
+# it before any download. The verifier is the app's own k3sm-verify-index,
+# built here with swift build -c release --product k3sm-verify-index, or the
+# executable --verify-index-tool names.
+#
 # --stable-url checks the stable link of the LATEST release (network, https
 # only, no credential; --self-test drives the same decision from fixtures and
 # makes no request). Every one required; any miss is a failure (exit 1):
@@ -27,6 +37,12 @@
 #   c. each image asset's digest, as the API reports it, is that sha256
 #   d. a HEAD request for releases/latest/download/k3sm_darwin_arm64.dmg
 #      redirects (not followed) to that same tag's alias asset
+#   When the latest tag is v0.3.0 or later, also:
+#   e. the release carries the index alias k3sm_release-index.p7m, the
+#      checksums file has exactly one line for it, and the asset's digest, as
+#      the API reports it, is that line's sha256
+#   f. a HEAD request for releases/latest/download/k3sm_release-index.p7m
+#      redirects (not followed) to that same tag's index alias asset
 #
 # THE CHECKS, every one required; any miss is a failure (exit 1):
 #   1. the image is named exactly k3sm_<version>_darwin_arm64.dmg (a release)
@@ -56,6 +72,18 @@
 #      against its requirement with --deep, passes stapler validate, and
 #      holds exactly that Team ID as its compiled pin; a rehearsal app is
 #      ad-hoc (Signature=adhoc, no Authority, no Team ID) and holds no pin
+# A <tag> that is a final of v0.3.0 or later, past 1 to 7:
+#   8. the checksums file has exactly one line for k3sm_<version>_release-index.p7m
+#      and one for k3sm_release-index.p7m, with the same sha256, and each
+#      downloaded file hashes to it
+#   9. the alias is byte-equal to the versioned index
+#  10. k3sm-verify-index <index> --team-id <TEAMID> --kind stable --expect-tag
+#      <tag> exits 0 (its output captured whole, never through a pipe)
+#  11. the fields it prints name this release: image.name, image.sha256 and
+#      image.size are the downloaded image's name, sha256 and size;
+#      archive.name and archive.sha256 are the name and sha256 of the one
+#      checksums line for k3sm_<version>_darwin_arm64.tar.gz; p7m.sha256 is
+#      the downloaded index's sha256
 #
 # The image is detached on every exit path; a failed detach is a failure.
 # This script signs nothing, notarizes nothing, reads no keychain and uploads
@@ -70,6 +98,8 @@
 # makehybrid, which takes a fraction of a second where hdiutil create takes
 # five; the checksum, name and signature cases reuse the good image. Each must
 # fail. The Developer ID branch runs against fake codesign, spctl and stapler.
+# The release index checks run against fixture assets and a fake
+# k3sm-verify-index (no build, no signature, no network).
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -87,13 +117,40 @@ TEAM_PIN_MARKER='k3sm-team-id-pin:'
 CURL_PROTO='=https'
 
 die() { echo "verify-release: $*" >&2; exit 1; }
-usage() { sed -n '7,11p' "$0" | sed 's/^# //' >&2; exit 2; }
+usage() { sed -n '7,12p' "$0" | sed 's/^# //' >&2; exit 2; }
 
 valid_version() { [[ "$1" =~ ^v(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})(-rc\.[0-9]{1,4})?$ ]]; }
 core_version() { local v="${1#v}"; printf '%s' "${v%-rc.*}"; }
 sha256_of() { shasum -a 256 "$1" | cut -d' ' -f1; }
 image_name() { printf 'k3sm_%s_darwin_arm64.dmg' "${1#v}"; }
 checksums_name() { printf 'k3sm_%s_checksums.txt' "${1#v}"; }
+# The release index (a final of v0.3.0 or later): its versioned name, its fixed
+# alias, and the tarball name its archive fields must match. The tag helpers
+# mirror release.sh's.
+INDEX_ALIAS=k3sm_release-index.p7m
+index_name() { printf 'k3sm_%s_release-index.p7m' "${1#v}"; }
+archive_name() { printf 'k3sm_%s_darwin_arm64.tar.gz' "${1#v}"; }
+# is_rc <tag>: the tag is a release candidate.
+is_rc() { [[ "$1" =~ -rc\.[0-9]+$ ]]; }
+# version_lt <a> <b>: the core version of tag a is below that of tag b.
+version_lt() {
+	local va vb i
+	IFS=. read -r -a va <<<"$(core_version "$1")"
+	IFS=. read -r -a vb <<<"$(core_version "$2")"
+	for i in 0 1 2; do
+		[ "$((10#${va[i]}))" -eq "$((10#${vb[i]}))" ] || { [ "$((10#${va[i]}))" -lt "$((10#${vb[i]}))" ]; return; }
+	done
+	return 1
+}
+# index_step <tag>: the release carries a signed release index, exactly when
+# the tag is a final release of v0.3.0 or later.
+index_step() { valid_version "$1" && ! is_rc "$1" && ! version_lt "$1" v0.3.0; }
+# sums_count <checksums> <name> / sums_sha <checksums> <name>: how many lines
+# name exactly <name>, and the sha256 field of those lines.
+sums_count() { awk -v n="$2" 'substr($0, 67) == n { c++ } END { print c + 0 }' "$1"; }
+sums_sha() { awk -v n="$2" 'substr($0, 67) == n { print substr($0, 1, 64) }' "$1"; }
+# The k3sm-verify-index executable --verify-index-tool names; empty builds it.
+VERIFY_INDEX_TOOL=""
 
 # parse_image_name <basename>: prints "<tag> release" or "<tag> rehearsal" for
 # the two closed names; fails for any other name.
@@ -351,6 +408,82 @@ verify_image() {
 	return 1
 }
 
+# verify_index_tool: print the path of k3sm-verify-index, the one
+# --verify-index-tool names or the one swift build makes in this repo (its log
+# on stderr).
+verify_index_tool() {
+	local flags=(-c release) bin
+	if [ -n "$VERIFY_INDEX_TOOL" ]; then printf '%s' "$VERIFY_INDEX_TOOL"; return 0; fi
+	[ "${K3SM_SWIFTPM_DISABLE_SANDBOX:-}" != 1 ] || flags+=(--disable-sandbox)
+	(cd "$APP_ROOT" && swift build "${flags[@]}" --product k3sm-verify-index) >&2 || return 1
+	bin="$(cd "$APP_ROOT" && swift build "${flags[@]}" --show-bin-path)" || return 1
+	[ -f "$bin/k3sm-verify-index" ] && [ -x "$bin/k3sm-verify-index" ] || return 1
+	printf '%s/k3sm-verify-index' "$bin"
+}
+
+# index_line <output> <key>: the value of the one `<key>: <value>` line of a
+# k3sm-verify-index run; fails unless exactly one line carries the key.
+index_line() {
+	awk -v k="$2: " 'index($0, k) == 1 { v = substr($0, length(k) + 1); n++ } END { if (n != 1) exit 1; print v }' <<<"$1"
+}
+
+# index_problems <dir> <tag> <team-id> <verifier>: checks 8 to 11 of the header
+# on what verify_tag downloaded into <dir> (the checksums file, the image, the
+# index and its alias). Prints every problem; zero only when all pass.
+index_problems() {
+	local d="$1" tag="$2" pin="$3" tool="$4" rc=0 sums img idx n count line want="" out vrc key got
+	sums="$d/$(checksums_name "$tag")"
+	img="$d/$(image_name "$tag")"
+	idx="$(index_name "$tag")"
+	if [ -z "$pin" ]; then echo "    $tag carries a signed release index; checking it needs --team-id <TEAMID>"; return 1; fi
+	for n in "$sums" "$img" "$d/$idx" "$d/$INDEX_ALIAS"; do
+		if [ -L "$n" ] || [ ! -f "$n" ]; then echo "    no file at $n"; return 1; fi
+	done
+	# 8: one checksums line each, the same sha256, and each file hashes to it.
+	for n in "$idx" "$INDEX_ALIAS"; do
+		count="$(sums_count "$sums" "$n")"
+		if [ "$count" != 1 ]; then
+			echo "    $(basename "$sums") has $count lines for $n, not exactly one"; rc=1
+			continue
+		fi
+		line="$(sums_sha "$sums" "$n")"
+		[[ "$line" =~ ^[0-9a-f]{64}$ ]] || { echo "    the checksums line for $n is not a sha256"; rc=1; continue; }
+		if [ -z "$want" ]; then want="$line"; elif [ "$line" != "$want" ]; then
+			echo "    $INDEX_ALIAS and $idx list different sha256 values ($line, $want)"; rc=1
+		fi
+		got="$(sha256_of "$d/$n")"
+		[ "$got" = "$line" ] || { echo "    the sha256 of $n is $got, not $line as $(basename "$sums") lists"; rc=1; }
+	done
+	# 9: the alias is the same bytes.
+	cmp -s "$d/$idx" "$d/$INDEX_ALIAS" || { echo "    $INDEX_ALIAS is not byte-equal to $idx"; rc=1; }
+	# 10: the app's verifier accepts it. Captured whole: a pipe would hide its exit.
+	vrc=0
+	out="$("$tool" "$d/$idx" --team-id "$pin" --kind stable --expect-tag "$tag" 2>"$d/verify-index.err")" || vrc=$?
+	if [ "$vrc" != 0 ]; then
+		echo "    k3sm-verify-index rejects $idx (exit $vrc):"
+		LC_ALL=C tr -cd '[:print:]\n' <"$d/verify-index.err" | head -3 | cut -c1-200 | sed 's/^/      /'
+		return 1
+	fi
+	# 11: the fields it printed name this release.
+	local archive arch_sha=""
+	archive="$(archive_name "$tag")"
+	count="$(sums_count "$sums" "$archive")"
+	if [ "$count" = 1 ]; then arch_sha="$(sums_sha "$sums" "$archive")"; else
+		echo "    $(basename "$sums") has $count lines for $archive, not exactly one"; rc=1
+	fi
+	set -- "image.name=$(basename "$img")" "image.sha256=$(sha256_of "$img")" "image.size=$(stat -f %z "$img")" \
+		"archive.name=$archive" "archive.sha256=$arch_sha" "p7m.sha256=$(sha256_of "$d/$idx")"
+	for want in "$@"; do
+		key="${want%%=*}" want="${want#*=}"
+		if ! got="$(index_line "$out" "$key")"; then
+			echo "    k3sm-verify-index printed no single $key line"; rc=1
+		elif [ "$got" != "$want" ]; then
+			echo "    the verified index's $key is '$(LC_ALL=C tr -cd '[:print:]' <<<"$got" | cut -c1-200)', not '$want'"; rc=1
+		fi
+	done
+	return "$rc"
+}
+
 # fetch <url> <out>
 fetch() {
 	curl -fsSL --proto "$CURL_PROTO" --proto-redir "$CURL_PROTO" --retry 2 -o "$2" "$1" 2>/dev/null
@@ -359,7 +492,12 @@ fetch() {
 # verify_tag <tag> <base-url> <team-pin>: download the image and the checksums
 # file from <base-url>/ into a fresh private directory, verify, remove it.
 verify_tag() (
-	local tag="$1" base="$2" pin="$3" d img sums
+	local tag="$1" base="$2" pin="$3" d img sums idx=0 n tool problems
+	! index_step "$tag" || idx=1
+	if [ "$idx" = 1 ] && [ -z "$pin" ]; then
+		echo "verify-release: FAIL $tag carries a signed release index; checking it needs --team-id <TEAMID> (nothing was downloaded)" >&2
+		exit 1
+	fi
 	d="$(temp_dir verify-release-dl)"
 	chmod 700 "$d"
 	trap 'rm -rf "$d"' EXIT
@@ -367,7 +505,22 @@ verify_tag() (
 	sums="$(checksums_name "$tag")"
 	fetch "$base/$sums" "$d/$sums" || { echo "verify-release: FAIL cannot download $base/$sums" >&2; exit 1; }
 	fetch "$base/$img" "$d/$img" || { echo "verify-release: FAIL cannot download $base/$img (does the release carry a disk image?)" >&2; exit 1; }
-	verify_image "$d/$img" "$d/$sums" "$pin"
+	if [ "$idx" = 1 ]; then
+		for n in "$(index_name "$tag")" "$INDEX_ALIAS"; do
+			fetch "$base/$n" "$d/$n" ||
+				{ echo "verify-release: FAIL cannot download $base/$n (a final of v0.3.0 or later carries the release index $n)" >&2; exit 1; }
+		done
+	fi
+	verify_image "$d/$img" "$d/$sums" "$pin" || exit 1
+	[ "$idx" = 1 ] || exit 0
+	tool="$(verify_index_tool)" || { echo "verify-release: FAIL could not build k3sm-verify-index" >&2; exit 1; }
+	if problems="$(index_problems "$d" "$tag" "$pin" "$tool")"; then
+		echo "verify-release: ok $(index_name "$tag") and $INDEX_ALIAS sha256 $(sha256_of "$d/$INDEX_ALIAS"), verified for team $pin"
+		exit 0
+	fi
+	echo "verify-release: FAIL the release index of $tag" >&2
+	printf '%s\n' "$problems" >&2
+	exit 1
 )
 
 # ---- the stable link ------------------------------------------------------------------
@@ -386,11 +539,13 @@ for a in r.get("assets", []):
 ' "$1"
 }
 
-# stable_problems <repo> <release.json> <checksums> <location>: prints every
-# problem of the --stable-url header; zero only when all pass. <location> is the
-# Location header of the HEAD request for the latest/download alias.
+# stable_problems <repo> <release.json> <checksums> <location> [<index-location>]:
+# prints every problem of the --stable-url header; zero only when all pass.
+# <location> is the Location header of the HEAD request for the latest/download
+# alias, <index-location> that of the index alias (e and f, for a latest tag of
+# v0.3.0 or later only).
 stable_problems() {
-	local repo="$1" json="$2" sums="$3" loc="$4" rc=0 facts tag img n line count want digest
+	local repo="$1" json="$2" sums="$3" loc="$4" iloc="${5:-}" rc=0 facts tag img n line count want digest
 	facts="$(release_facts "$json" 2>/dev/null)" || { echo "    the release JSON does not parse"; return 1; }
 	tag="$(sed -n 1p <<<"$facts")"
 	valid_version "$tag" || { echo "    the latest release's tag '$tag' is not vMAJOR.MINOR.PATCH[-rc.N]"; return 1; }
@@ -424,13 +579,33 @@ stable_problems() {
 		[ "$loc" != "/$repo/releases/download/$tag/$STABLE_NAME" ]; then
 		echo "    the latest/download alias redirects to '$loc', not to the $tag asset $STABLE_NAME"; rc=1
 	fi
+	index_step "$tag" || return "$rc"
+	# e: the index alias, its one checksums line and its digest.
+	if ! sed 1d <<<"$facts" | awk -v n="$INDEX_ALIAS" '$1 == n { f = 1 } END { exit !f }'; then
+		echo "    the release $tag has no asset $INDEX_ALIAS"; rc=1
+	elif [ -f "$sums" ] && [ ! -L "$sums" ]; then
+		count="$(sums_count "$sums" "$INDEX_ALIAS")"
+		if [ "$count" != 1 ]; then
+			echo "    $(basename "$sums") has $count lines for $INDEX_ALIAS, not exactly one"; rc=1
+		else
+			line="$(sums_sha "$sums" "$INDEX_ALIAS")"
+			digest="$(sed 1d <<<"$facts" | awk -v n="$INDEX_ALIAS" '$1 == n { print $2 }')"
+			[ "$digest" = "$line" ] || { echo "    the release's digest for $INDEX_ALIAS is '$digest', not $line as the checksums list"; rc=1; }
+		fi
+	fi
+	# f: the latest/download index link names this tag's alias.
+	iloc="${iloc%$'\r'}"
+	if [ "$iloc" != "https://github.com/$repo/releases/download/$tag/$INDEX_ALIAS" ] &&
+		[ "$iloc" != "/$repo/releases/download/$tag/$INDEX_ALIAS" ]; then
+		echo "    releases/latest/download/$INDEX_ALIAS redirects to '$iloc', not to the $tag asset $INDEX_ALIAS"; rc=1
+	fi
 	return "$rc"
 }
 
 # verify_stable <repo>: fetch the latest release, its checksums file and the
 # alias redirect into a private directory, then decide.
 verify_stable() (
-	local repo="$1" d tag problems loc
+	local repo="$1" d tag problems loc iloc=""
 	d="$(temp_dir verify-release-dl)"
 	chmod 700 "$d"
 	trap 'rm -rf "$d"' EXIT
@@ -442,7 +617,11 @@ verify_stable() (
 		{ echo "verify-release: FAIL cannot download the checksums file of $tag" >&2; exit 1; }
 	loc="$(curl -sS -I --proto "$CURL_PROTO" --max-redirs 0 --retry 2 "https://github.com/$repo/releases/latest/download/$STABLE_NAME" 2>/dev/null |
 		awk 'tolower($1) == "location:" { print $2 }' | tail -1 || true)"
-	if problems="$(stable_problems "$repo" "$d/release.json" "$d/sums.txt" "$loc")"; then
+	if index_step "$tag"; then
+		iloc="$(curl -sS -I --proto "$CURL_PROTO" --max-redirs 0 --retry 2 "https://github.com/$repo/releases/latest/download/$INDEX_ALIAS" 2>/dev/null |
+			awk 'tolower($1) == "location:" { print $2 }' | tail -1 || true)"
+	fi
+	if problems="$(stable_problems "$repo" "$d/release.json" "$d/sums.txt" "$loc" "$iloc")"; then
 		echo "verify-release: ok stable $STABLE_NAME is $tag"
 		return 0
 	fi
@@ -869,30 +1048,173 @@ EOF
 		signed verify_image "$T/asrel/$(image_name "$tag")" "$T/asrel/sums.txt" ""
 
 	echo "the download (file:// fixtures; the CLI allows https only)"
+	# The fake k3sm-verify-index: it logs its arguments and prints FAKE_VI_OUT,
+	# or refuses as the real one does when FAKE_VI_RC is not 0.
+	cat >"$F/k3sm-verify-index" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$FAKE_VI_LOG"
+if [ "${FAKE_VI_RC:-0}" != 0 ]; then echo "REFUSE: signature: the fake refuses" >&2; exit "$FAKE_VI_RC"; fi
+cat "$FAKE_VI_OUT"
+EOF
+	chmod +x "$F/k3sm-verify-index"
+	VERIFY_INDEX_TOOL="$F/k3sm-verify-index"
+	export FAKE_VI_LOG="$T/fake-vi.log"
+	# vi_out <dir> <tag>: what k3sm-verify-index prints for a good index of
+	# <tag> served from <dir> (its image, its tarball line and its index).
+	vi_out() {
+		local s i
+		s="$1/$(checksums_name "$2")" i="$1/$(image_name "$2")"
+		printf 'tag: %s\nissuedAt: 2026-12-01T00:00:00Z\nsignedAt: 2026-12-01T00:00:05Z\nminimumSupportedTag: v0.3.0\n' "$2"
+		printf 'image.name: %s\nimage.sha256: %s\nimage.size: %s\n' "$(basename "$i")" "$(sha256_of "$i")" "$(stat -f %z "$i")"
+		printf 'archive.name: %s\narchive.sha256: %s\n' "$(archive_name "$2")" "$(sums_sha "$s" "$(archive_name "$2")")"
+		printf 'payloadManifest.sha256: %s\np7m.sha256: %s\n' "$(printf 'e%.0s' $(seq 64))" "$(sha256_of "$1/$(index_name "$2")")"
+	}
+	# serve_index <dir> <tag> <vi-out>: add the tarball line, the index, its
+	# alias and their two lines to a served release, and the verifier's output
+	# for it to <vi-out>. A tag without an index ignores them.
+	serve_index() {
+		local sums
+		sums="$1/$(checksums_name "$2")"
+		printf 'fixture release index %s\n' "$2" >"$1/$(index_name "$2")"
+		cp "$1/$(index_name "$2")" "$1/$INDEX_ALIAS"
+		printf '%s  %s\n' "$(printf 'c%.0s' $(seq 64))" "$(archive_name "$2")" >>"$sums"
+		(cd "$1" && shasum -a 256 "$(index_name "$2")" "$INDEX_ALIAS") >>"$sums"
+		vi_out "$1" "$2" >"$3"
+	}
 	local S="$T/server"
 	mkdir -p "$S/ok" "$S/none" "$S/badsum"
 	cp "$relimg" "$S/ok/$rel"
 	(cd "$S/ok" && shasum -a 256 "$rel" >"$(checksums_name "$tag")")
 	(cd "$S/ok" && shasum -a 256 "$rel" >"$S/none/$(checksums_name "$tag")")
+	serve_index "$S/ok" "$tag" "$S/ok.vi"
 	cp "$relimg" "$S/badsum/$rel"
 	printf '%s  %s\n' "$(printf 'f%.0s' $(seq 64))" "$rel" >"$S/badsum/$(checksums_name "$tag")"
+	serve_index "$S/badsum" "$tag" "$S/badsum.vi"
 	fetched() { (CURL_PROTO='=file' TMPDIR="$T/dl" "$@"); }
 	env_tmpdir_case() { (TMPDIR="$T/dl/" mount_parent_problem "$T/dl/tmp.x"); }
 	mkdir -p "$T/dl"
-	expect "a release downloaded and verified passes" 0 "^verify-release: ok $rel" signed fetched verify_tag "$tag" "file://$S/ok" ""
-	expect "a release without a disk image fails" 1 "cannot download .*$rel" fetched verify_tag "$tag" "file://$S/none" ""
-	expect "a release whose checksum does not match fails" 1 "the image is not mounted" fetched verify_tag "$tag" "file://$S/badsum" ""
-	expect "a release with no checksums file fails" 1 "cannot download .*checksums" fetched verify_tag "$tag" "file://$T/nowhere" ""
+	# --team-id ABCDE12345, the fake codesign's team: a final of v0.3.0 or later
+	# needs it for its index, and any other release passes with it too.
+	expect "a release downloaded and verified passes" 0 "^verify-release: ok $rel" \
+		signed fetched with_env FAKE_VI_OUT="$S/ok.vi" verify_tag "$tag" "file://$S/ok" ABCDE12345
+	expect "a release without a disk image fails" 1 "cannot download .*$rel" fetched verify_tag "$tag" "file://$S/none" ABCDE12345
+	expect "a release whose checksum does not match fails" 1 "the image is not mounted" fetched verify_tag "$tag" "file://$S/badsum" ABCDE12345
+	expect "a release with no checksums file fails" 1 "cannot download .*checksums" fetched verify_tag "$tag" "file://$T/nowhere" ABCDE12345
 	if [ -z "$(ls -A "$T/dl")" ]; then ok "every download directory is removed"; else ls -A "$T/dl" >"$T/out"; bad "every download directory is removed"; fi
 	expect "the CLI refuses a tag that is not vX.Y.Z" 2 "not vMAJOR.MINOR.PATCH" bash "$0" 1.2.3
 	expect "the CLI refuses a repo that is not owner/name" 2 "not owner/name" bash "$0" v1.2.3 --repo 'a/b;c'
 	expect "the CLI refuses a malformed --team-id" 2 "not a 10-character Team ID" bash "$0" --image "$good" --checksums "$T/x" --team-id abc
 
+	echo "the release index (fixture assets, the fake k3sm-verify-index; no network)"
+	local I="$T/index" it=v0.3.1 iv ia ii
+	iv="$(index_name "$it")"; ia="$INDEX_ALIAS"; ii="$(image_name "$it")"
+	mkdir -p "$I/good"
+	printf 'fixture image\n' >"$I/good/$ii"
+	(cd "$I/good" && shasum -a 256 "$ii" >"$(checksums_name "$it")")
+	serve_index "$I/good" "$it" "$I/good.vi"
+	# icase <name>: a copy of the good assets to break one thing in.
+	icase() { rm -rf "${I:?}/$1"; cp -R "$I/good" "$I/$1"; printf '%s' "$I/$1"; }
+	# isums <dir> <name> <sha|-> : set (or, with -, drop) the checksums line for <name>.
+	isums() {
+		local f
+		f="$1/$(checksums_name "$it")"
+		awk -v n="$2" -v h="$3" 'substr($0, 67) == n { if (h != "-") print h "  " n; next } { print }' "$f" >"$f.new"
+		mv "$f.new" "$f"
+	}
+	# ivi <name> <key> <value>: the good verifier output with one field changed.
+	ivi() { awk -v k="$2: " -v v="$3" 'index($0, k) == 1 { print k v; next } { print }' "$I/good.vi" >"$I/$1.vi"; printf '%s' "$I/$1.vi"; }
+	# ichk <dir> <vi-out> <pin> [NAME=value]: index_problems on <dir>, in a subshell.
+	ichk() ( local dir="$1" out="$2" pin="$3"; shift 3; [ "$#" = 0 ] || export "${1?}"; export FAKE_VI_OUT="$out"; index_problems "$dir" "$it" "$pin" "$VERIFY_INDEX_TOOL" )
+	local x z64 d64
+	z64="$(printf '0%.0s' $(seq 64))"; d64="$(printf 'd%.0s' $(seq 64))"
+	: >"$FAKE_VI_LOG"
+	expect "index: good assets and a good verifier output pass" 0 "" ichk "$I/good" "$I/good.vi" ABCDE12345
+	if grep -qx -- "$I/good/$iv --team-id ABCDE12345 --kind stable --expect-tag $it" "$FAKE_VI_LOG"; then
+		ok "index: the verifier runs on the versioned index with --team-id, --kind stable and --expect-tag"
+	else
+		cp "$FAKE_VI_LOG" "$T/out"; bad "index: the verifier runs on the versioned index with --team-id, --kind stable and --expect-tag"
+	fi
+	expect "index: no --team-id fails, named" 1 "checking it needs --team-id" ichk "$I/good" "$I/good.vi" ""
+	x="$(icase alias-byte)"; printf 'fixture release index %s\r' "$it" >"$x/$ia"
+	expect "index: an alias differing by one byte fails" 1 "$ia is not byte-equal to $iv" ichk "$x" "$I/good.vi" ABCDE12345
+	x="$(icase noline-v)"; isums "$x" "$iv" -
+	expect "index: no checksums line for the versioned index fails" 1 "has 0 lines for $iv" ichk "$x" "$I/good.vi" ABCDE12345
+	x="$(icase noline-a)"; isums "$x" "$ia" -
+	expect "index: no checksums line for the alias fails" 1 "has 0 lines for $ia" ichk "$x" "$I/good.vi" ABCDE12345
+	x="$(icase dupline-a)"; printf '%s  %s\n' "$(sums_sha "$x/$(checksums_name "$it")" "$ia")" "$ia" >>"$x/$(checksums_name "$it")"
+	expect "index: two checksums lines for the alias fail" 1 "has 2 lines for $ia" ichk "$x" "$I/good.vi" ABCDE12345
+	x="$(icase badline-v)"; isums "$x" "$iv" "$d64"
+	expect "index: a wrong checksums line for the versioned index fails" 1 "the sha256 of $iv is .*, not $d64" ichk "$x" "$I/good.vi" ABCDE12345
+	x="$(icase badline-a)"; isums "$x" "$ia" "$d64"
+	expect "index: a wrong checksums line for the alias fails" 1 "the sha256 of $ia is .*, not $d64" ichk "$x" "$I/good.vi" ABCDE12345
+	if grep -q "list different sha256" "$T/out"; then ok "index: lines for the two names that differ are named"; else bad "index: lines for the two names that differ are named"; fi
+	expect "index: the verifier exiting non-zero fails, with its reason" 1 "k3sm-verify-index rejects $iv (exit 1)" ichk "$I/good" "$I/good.vi" ABCDE12345 FAKE_VI_RC=1
+	if grep -q "REFUSE: signature: the fake refuses" "$T/out"; then ok "index: the verifier's refusal is shown"; else bad "index: the verifier's refusal is shown"; fi
+	expect "index: a wrong image.name fails" 1 "image.name is 'k3sm_0.3.2_darwin_arm64.dmg', not '$ii'" \
+		ichk "$I/good" "$(ivi name image.name k3sm_0.3.2_darwin_arm64.dmg)" ABCDE12345
+	expect "index: a wrong image.sha256 fails" 1 "image.sha256 is '$z64'" ichk "$I/good" "$(ivi isha image.sha256 "$z64")" ABCDE12345
+	expect "index: a wrong image.size fails" 1 "image.size is '1', not" ichk "$I/good" "$(ivi isize image.size 1)" ABCDE12345
+	expect "index: a wrong archive.name fails" 1 "archive.name is 'k3sm_0.3.1_darwin_amd64.tar.gz'" \
+		ichk "$I/good" "$(ivi aname archive.name k3sm_0.3.1_darwin_amd64.tar.gz)" ABCDE12345
+	expect "index: a wrong archive.sha256 fails" 1 "archive.sha256 is '$z64'" ichk "$I/good" "$(ivi asha archive.sha256 "$z64")" ABCDE12345
+	expect "index: a wrong p7m.sha256 fails" 1 "p7m.sha256 is '$z64'" ichk "$I/good" "$(ivi psha p7m.sha256 "$z64")" ABCDE12345
+	grep -v '^image.size: ' "$I/good.vi" >"$I/nosize.vi"
+	expect "index: verifier output with no image.size line fails" 1 "printed no single image.size line" ichk "$I/good" "$I/nosize.vi" ABCDE12345
+	x="$(icase notar)"; isums "$x" "$(archive_name "$it")" -
+	expect "index: a checksums file with no tarball line fails" 1 "has 0 lines for $(archive_name "$it")" ichk "$x" "$I/good.vi" ABCDE12345
+
+	# Downloads: a missing asset fails before any mount; the rest mount real
+	# fixture images (makehybrid) under the fake codesign, spctl and stapler.
+	x="$(icase srv-noidx)"; rm "$x/$iv"
+	expect "index: a release missing the versioned index fails" 1 "cannot download .*/$iv" fetched verify_tag "$it" "file://$x" ABCDE12345
+	x="$(icase srv-noalias)"; rm "$x/$ia"
+	expect "index: a release missing the alias fails" 1 "cannot download .*/$ia" fetched verify_tag "$it" "file://$x" ABCDE12345
+	expect "index: a v0.3.x final without --team-id fails before any download" 1 "needs --team-id" fetched verify_tag "$it" "file://$T/nowhere" ""
+	expect "index: the CLI refuses a v0.3.x final without --team-id, before any request" 1 "needs --team-id" bash "$0" "$it"
+	expect "index: the CLI refuses a --verify-index-tool that is not executable" 2 "not an executable file" \
+		bash "$0" "$it" --team-id ABCDE12345 --verify-index-tool "$T/no-such-tool"
+	expect "index: the CLI refuses --verify-index-tool with --stable-url" 2 "" bash "$0" --stable-url --verify-index-tool "$VERIFY_INDEX_TOOL"
+	fixture_app "$T/app031" "$BUNDLE_ID" 0.3.1
+	fixture_app "$T/app025" "$BUNDLE_ID" 0.2.5
+	mktree app031 "$T/app031/k3sm.app"; ln -s /Applications "$T/src-app031/Applications"
+	mktree app025 "$T/app025/k3sm.app"; ln -s /Applications "$T/src-app025/Applications"
+	local srv rct=v0.3.1-rc.1 oldt=v0.2.5
+	for srv in final vibad rc old; do mkdir -p "$I/srv-$srv"; done
+	if ! { raw_image "$T/src-app031" "$I/srv-final/$ii" &&
+		raw_image "$T/src-app031" "$I/srv-rc/$(image_name "$rct")" &&
+		raw_image "$T/src-app025" "$I/srv-old/$(image_name "$oldt")"; }; then
+		die "--self-test: hdiutil makehybrid could not build the index fixture images"
+	fi
+	cp "$I/srv-final/$ii" "$I/srv-vibad/$ii"
+	for srv in final vibad; do
+		(cd "$I/srv-$srv" && shasum -a 256 "$ii" >"$(checksums_name "$it")")
+		serve_index "$I/srv-$srv" "$it" "$I/srv-$srv.vi"
+	done
+	(cd "$I/srv-rc" && shasum -a 256 "$(image_name "$rct")" >"$(checksums_name "$rct")")
+	(cd "$I/srv-old" && shasum -a 256 "$(image_name "$oldt")" >"$(checksums_name "$oldt")")
+	: >"$FAKE_VI_LOG"
+	expect "index: a v0.3.x final with a good index passes, downloaded" 0 "^verify-release: ok $iv and $ia sha256" \
+		signed fetched with_env FAKE_VI_OUT="$I/srv-final.vi" verify_tag "$it" "file://$I/srv-final" ABCDE12345
+	if grep -q -- "/$iv --team-id ABCDE12345 --kind stable --expect-tag $it$" "$FAKE_VI_LOG"; then
+		ok "index: the downloaded index is the one verified"
+	else
+		cp "$FAKE_VI_LOG" "$T/out"; bad "index: the downloaded index is the one verified"
+	fi
+	expect "index: a v0.3.x final whose index the verifier refuses fails, downloaded" 1 "FAIL the release index of $it" \
+		signed fetched with_env FAKE_VI_RC=1 verify_tag "$it" "file://$I/srv-vibad" ABCDE12345
+	: >"$FAKE_VI_LOG"
+	expect "index: a release candidate passes with no index and no --team-id" 0 "^verify-release: ok $(image_name "$rct")" \
+		signed fetched verify_tag "$rct" "file://$I/srv-rc" ""
+	expect "index: a v0.2.x final passes with no index and no --team-id" 0 "^verify-release: ok $(image_name "$oldt")" \
+		signed fetched verify_tag "$oldt" "file://$I/srv-old" ""
+	if [ ! -s "$FAKE_VI_LOG" ]; then ok "index: neither makes a verifier call"; else cp "$FAKE_VI_LOG" "$T/out"; bad "index: neither makes a verifier call"; fi
+	if [ -z "$(ls -A "$T/dl")" ]; then ok "index: every download directory is removed"; else ls -A "$T/dl" >"$T/out"; bad "index: every download directory is removed"; fi
+
 	echo "the stable link (JSON and header fixtures; no request is made)"
-	local V="$T/stable" st="v1.2.3" sh1 sh2 vn sn cn
+	local V="$T/stable" st="v1.2.3" sh1 sh2 sh3 vn sn cn an
 	mkdir -p "$V"
-	vn="$(image_name "$st")"; sn="$STABLE_NAME"; cn="$(checksums_name "$st")"
-	sh1="$(printf 'a%.0s' $(seq 64))"; sh2="$(printf 'b%.0s' $(seq 64))"
+	vn="$(image_name "$st")"; sn="$STABLE_NAME"; cn="$(checksums_name "$st")"; an="$INDEX_ALIAS"
+	sh1="$(printf 'a%.0s' $(seq 64))"; sh2="$(printf 'b%.0s' $(seq 64))"; sh3="$(printf 'c%.0s' $(seq 64))"
 	# rel_json <file> <tag> <assets...>: each asset is name:digest.
 	rel_json() {
 		local f="$1" t="$2" a first=1
@@ -906,27 +1228,47 @@ EOF
 			printf ']}\n'; } >"$f"
 	}
 	good_loc="https://github.com/$DEFAULT_REPO/releases/download/$st/$sn"
-	rel_json "$V/good.json" "$st" "$vn:$sh1" "$sn:$sh1" "$cn:$sh2"
-	printf '%s  %s\n%s  %s\n' "$sh1" "$vn" "$sh1" "$sn" >"$V/good.txt"
-	expect "a good latest release passes" 0 "" stable_problems "$DEFAULT_REPO" "$V/good.json" "$V/good.txt" "$good_loc"
-	expect "a path-only Location passes" 0 "" stable_problems "$DEFAULT_REPO" "$V/good.json" "$V/good.txt" "/$DEFAULT_REPO/releases/download/$st/$sn"
-	expect "a CRLF Location passes" 0 "" stable_problems "$DEFAULT_REPO" "$V/good.json" "$V/good.txt" "$good_loc"$'\r'
-	rel_json "$V/nostable.json" "$st" "$vn:$sh1" "$cn:$sh2"
-	expect "a release missing the stable name fails" 1 "has no asset $sn" stable_problems "$DEFAULT_REPO" "$V/nostable.json" "$V/good.txt" "$good_loc"
-	rel_json "$V/noversioned.json" "$st" "$sn:$sh1" "$cn:$sh2"
-	expect "a release missing the versioned name fails" 1 "has no asset $vn" stable_problems "$DEFAULT_REPO" "$V/noversioned.json" "$V/good.txt" "$good_loc"
-	printf '%s  %s\n%s  %s\n' "$sh1" "$vn" "$sh2" "$sn" >"$V/differ.txt"
-	expect "two different sha256 lines fail" 1 "list different sha256" stable_problems "$DEFAULT_REPO" "$V/good.json" "$V/differ.txt" "$good_loc"
-	printf '%s  %s\n' "$sh1" "$vn" >"$V/oneline.txt"
-	expect "a checksums file with no stable line fails" 1 "has 0 lines for $sn" stable_problems "$DEFAULT_REPO" "$V/good.json" "$V/oneline.txt" "$good_loc"
-	printf '%s  %s\n%s  %s\n%s  %s\n' "$sh1" "$vn" "$sh1" "$sn" "$sh1" "$sn" >"$V/dup.txt"
-	expect "two stable lines fail" 1 "has 2 lines for $sn" stable_problems "$DEFAULT_REPO" "$V/good.json" "$V/dup.txt" "$good_loc"
-	rel_json "$V/baddigest.json" "$st" "$vn:$sh1" "$sn:$sh2" "$cn:$sh2"
-	expect "an asset digest that differs from the checksums fails" 1 "digest for $sn" stable_problems "$DEFAULT_REPO" "$V/baddigest.json" "$V/good.txt" "$good_loc"
-	expect "a redirect to the wrong tag fails" 1 "redirects to" stable_problems "$DEFAULT_REPO" "$V/good.json" "$V/good.txt" "https://github.com/$DEFAULT_REPO/releases/download/v1.2.2/$sn"
-	expect "no redirect at all fails" 1 "redirects to ''" stable_problems "$DEFAULT_REPO" "$V/good.json" "$V/good.txt" ""
+	good_iloc="https://github.com/$DEFAULT_REPO/releases/download/$st/$an"
+	# sp: stable_problems with the good index alias redirect as <index-location>.
+	sp() { stable_problems "$@" "$good_iloc"; }
+	rel_json "$V/good.json" "$st" "$vn:$sh1" "$sn:$sh1" "$cn:$sh2" "$an:$sh3"
+	printf '%s  %s\n%s  %s\n%s  %s\n' "$sh1" "$vn" "$sh1" "$sn" "$sh3" "$an" >"$V/good.txt"
+	expect "a good latest release passes" 0 "" sp "$DEFAULT_REPO" "$V/good.json" "$V/good.txt" "$good_loc"
+	expect "a path-only Location passes" 0 "" sp "$DEFAULT_REPO" "$V/good.json" "$V/good.txt" "/$DEFAULT_REPO/releases/download/$st/$sn"
+	expect "a CRLF Location passes" 0 "" sp "$DEFAULT_REPO" "$V/good.json" "$V/good.txt" "$good_loc"$'\r'
+	rel_json "$V/nostable.json" "$st" "$vn:$sh1" "$cn:$sh2" "$an:$sh3"
+	expect "a release missing the stable name fails" 1 "has no asset $sn" sp "$DEFAULT_REPO" "$V/nostable.json" "$V/good.txt" "$good_loc"
+	rel_json "$V/noversioned.json" "$st" "$sn:$sh1" "$cn:$sh2" "$an:$sh3"
+	expect "a release missing the versioned name fails" 1 "has no asset $vn" sp "$DEFAULT_REPO" "$V/noversioned.json" "$V/good.txt" "$good_loc"
+	printf '%s  %s\n%s  %s\n%s  %s\n' "$sh1" "$vn" "$sh2" "$sn" "$sh3" "$an" >"$V/differ.txt"
+	expect "two different sha256 lines fail" 1 "list different sha256" sp "$DEFAULT_REPO" "$V/good.json" "$V/differ.txt" "$good_loc"
+	printf '%s  %s\n%s  %s\n' "$sh1" "$vn" "$sh3" "$an" >"$V/oneline.txt"
+	expect "a checksums file with no stable line fails" 1 "has 0 lines for $sn" sp "$DEFAULT_REPO" "$V/good.json" "$V/oneline.txt" "$good_loc"
+	printf '%s  %s\n%s  %s\n%s  %s\n%s  %s\n' "$sh1" "$vn" "$sh1" "$sn" "$sh1" "$sn" "$sh3" "$an" >"$V/dup.txt"
+	expect "two stable lines fail" 1 "has 2 lines for $sn" sp "$DEFAULT_REPO" "$V/good.json" "$V/dup.txt" "$good_loc"
+	rel_json "$V/baddigest.json" "$st" "$vn:$sh1" "$sn:$sh2" "$cn:$sh2" "$an:$sh3"
+	expect "an asset digest that differs from the checksums fails" 1 "digest for $sn" sp "$DEFAULT_REPO" "$V/baddigest.json" "$V/good.txt" "$good_loc"
+	expect "a redirect to the wrong tag fails" 1 "redirects to" sp "$DEFAULT_REPO" "$V/good.json" "$V/good.txt" "https://github.com/$DEFAULT_REPO/releases/download/v1.2.2/$sn"
+	expect "no redirect at all fails" 1 "redirects to ''" sp "$DEFAULT_REPO" "$V/good.json" "$V/good.txt" ""
 	printf 'not json\n' >"$V/bad.json"
-	expect "release JSON that does not parse fails" 1 "does not parse" stable_problems "$DEFAULT_REPO" "$V/bad.json" "$V/good.txt" "$good_loc"
+	expect "release JSON that does not parse fails" 1 "does not parse" sp "$DEFAULT_REPO" "$V/bad.json" "$V/good.txt" "$good_loc"
+	rel_json "$V/noalias.json" "$st" "$vn:$sh1" "$sn:$sh1" "$cn:$sh2"
+	expect "a v0.3.0-or-later latest release missing the index alias fails" 1 "has no asset $an" sp "$DEFAULT_REPO" "$V/noalias.json" "$V/good.txt" "$good_loc"
+	rel_json "$V/badalias.json" "$st" "$vn:$sh1" "$sn:$sh1" "$cn:$sh2" "$an:$sh2"
+	expect "an index alias digest that differs from the checksums fails" 1 "digest for $an is '$sh2', not $sh3" sp "$DEFAULT_REPO" "$V/badalias.json" "$V/good.txt" "$good_loc"
+	printf '%s  %s\n%s  %s\n' "$sh1" "$vn" "$sh1" "$sn" >"$V/noaliasline.txt"
+	expect "a checksums file with no index alias line fails" 1 "has 0 lines for $an" sp "$DEFAULT_REPO" "$V/good.json" "$V/noaliasline.txt" "$good_loc"
+	expect "an index alias redirect to the wrong tag fails" 1 "latest/download/$an redirects to" stable_problems "$DEFAULT_REPO" "$V/good.json" "$V/good.txt" "$good_loc" \
+		"https://github.com/$DEFAULT_REPO/releases/download/v1.2.2/$an"
+	expect "an index alias redirect to the image fails" 1 "latest/download/$an redirects to" stable_problems "$DEFAULT_REPO" "$V/good.json" "$V/good.txt" "$good_loc" "$good_loc"
+	expect "no index alias redirect fails" 1 "latest/download/$an redirects to ''" stable_problems "$DEFAULT_REPO" "$V/good.json" "$V/good.txt" "$good_loc"
+	expect "a path-only index alias Location passes" 0 "" stable_problems "$DEFAULT_REPO" "$V/good.json" "$V/good.txt" "$good_loc" "/$DEFAULT_REPO/releases/download/$st/$an"
+	local ot=v0.2.9 ovn
+	ovn="$(image_name "$ot")"
+	rel_json "$V/old.json" "$ot" "$ovn:$sh1" "$sn:$sh1" "$(checksums_name "$ot"):$sh2"
+	printf '%s  %s\n%s  %s\n' "$sh1" "$ovn" "$sh1" "$sn" >"$V/old.txt"
+	expect "a v0.2.x latest release passes with no index alias and no index redirect" 0 "" stable_problems "$DEFAULT_REPO" "$V/old.json" "$V/old.txt" \
+		"https://github.com/$DEFAULT_REPO/releases/download/$ot/$sn"
 	expect "the CLI refuses --stable-url with a tag" 2 "" bash "$0" --stable-url v1.2.3
 
 	echo "the mount points"
@@ -962,7 +1304,7 @@ EOF
 
 # ---- main -------------------------------------------------------------------------
 main() {
-	local tag="" repo="$DEFAULT_REPO" image="" sums="" pin="" stable=0
+	local tag="" repo="$DEFAULT_REPO" image="" sums="" pin="" stable=0 vitool=""
 	case "${1:-}" in
 	--self-test)
 		[ "$#" -le 2 ] || usage
@@ -978,24 +1320,29 @@ main() {
 		--stable-url) stable=1; shift ;;
 		--image) image="${2:?--image needs a value}"; shift 2 ;;
 		--checksums) sums="${2:?--checksums needs a value}"; shift 2 ;;
+		--verify-index-tool) vitool="${2:?--verify-index-tool needs a value}"; shift 2 ;;
 		-*) echo "verify-release: unknown argument: $1" >&2; usage ;;
 		*) [ -z "$tag" ] || usage; tag="$1"; shift ;;
 		esac
 	done
 	[ -z "$pin" ] || [[ "$pin" =~ ^[A-Z0-9]{10}$ ]] || { echo "verify-release: --team-id '$pin' is not a 10-character Team ID" >&2; exit 2; }
 	if [ "$stable" = 1 ]; then
-		[ -z "$tag" ] && [ -z "$image" ] && [ -z "$sums" ] && [ -z "$pin" ] || usage
+		[ -z "$tag" ] && [ -z "$image" ] && [ -z "$sums" ] && [ -z "$pin" ] && [ -z "$vitool" ] || usage
 		[[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "verify-release: --repo '$repo' is not owner/name" >&2; exit 2; }
 		verify_stable "$repo"
 		return
 	fi
 	if [ -n "$image" ] || [ -n "$sums" ]; then
-		[ -z "$tag" ] && [ -n "$image" ] && [ -n "$sums" ] || usage
+		[ -z "$tag" ] && [ -n "$image" ] && [ -n "$sums" ] && [ -z "$vitool" ] || usage
 		verify_image "$image" "$sums" "$pin"
 		return
 	fi
 	valid_version "$tag" || { echo "verify-release: '$tag' is not vMAJOR.MINOR.PATCH[-rc.N]" >&2; exit 2; }
 	[[ "$repo" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "verify-release: --repo '$repo' is not owner/name" >&2; exit 2; }
+	if [ -n "$vitool" ]; then
+		[ -f "$vitool" ] && [ -x "$vitool" ] || { echo "verify-release: --verify-index-tool '$vitool' is not an executable file" >&2; exit 2; }
+		VERIFY_INDEX_TOOL="$vitool"
+	fi
 	verify_tag "$tag" "https://github.com/$repo/releases/download/$tag" "$pin"
 }
 main "$@"

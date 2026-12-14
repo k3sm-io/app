@@ -138,7 +138,8 @@ refuses to install from it; install the staged tree through the CLI instead
 ## Checking a published release: `verify-release.sh`
 
 ```sh
-hack/release/verify-release.sh vX.Y.Z [--repo <owner/name>] [--team-id <TEAMID>]
+hack/release/verify-release.sh vX.Y.Z [--repo <owner/name>] [--team-id <TEAMID>] \
+  [--verify-index-tool <k3sm-verify-index>]
 hack/release/verify-release.sh --image <file.dmg> --checksums <file> [--team-id <TEAMID>]
 hack/release/verify-release.sh --stable-url [--repo <owner/name>]
 hack/release/verify-release.sh --self-test [<k3sm.app>]
@@ -158,11 +159,36 @@ into a fresh private temporary directory and checks, failing on any miss:
 4. the app's bundle id, version and `codesign --verify --strict --deep`; for a
    release, its Developer ID team, staple and compiled Team ID pin
 
+For a final tag of v0.3.0 or later, the releases that carry a signed release
+index, it also downloads `k3sm_<version>_release-index.p7m` and its alias
+`k3sm_release-index.p7m`, and after the checks above requires:
+
+5. exactly one checksums line for each of the two names, with the same
+   sha256, and each downloaded file hashing to it
+6. the alias byte-equal to the versioned index
+7. `k3sm-verify-index <index> --team-id <TEAMID> --kind stable --expect-tag
+   <tag>` exiting 0. `--team-id` is required for such a tag; without it the
+   run fails before any download. The verifier is built here with `swift
+   build -c release --product k3sm-verify-index`, or `--verify-index-tool`
+   names it
+8. the printed `image.name`, `image.sha256` and `image.size` equal to the
+   downloaded image's name, sha256 and size, `archive.name` and
+   `archive.sha256` equal to the tarball's line in the checksums file, and
+   `p7m.sha256` equal to the downloaded index's sha256
+
+A release candidate and a tag below v0.3.0 carry no index and are checked as
+before, with no verifier run.
+
 `--stable-url` checks the latest release's stable link instead (network; the
 self-test uses fixtures): the release carries both `k3sm_<version>_darwin_arm64.dmg`
 and `k3sm_darwin_arm64.dmg`, the checksums file has exactly one line for each
 with the same sha256, the release's asset digests match it, and a HEAD request
 for `releases/latest/download/k3sm_darwin_arm64.dmg` redirects to that tag.
+When the latest tag is v0.3.0 or later it also requires the index alias
+`k3sm_release-index.p7m`, exactly one checksums line for it that its asset
+digest matches, and a HEAD request for
+`releases/latest/download/k3sm_release-index.p7m` redirecting to that tag's
+alias.
 
 Nothing is mounted until 1 and 2 pass. `--image` runs the same checks on a
 local image; an image named `-unsigned.dmg` is a rehearsal and must instead be
@@ -170,7 +196,8 @@ unsigned with an ad-hoc app. `--self-test` builds real images, a good
 rehearsal image and broken copies (wrong checksum, no `Applications` link, an
 extra root entry, the wrong volume name, a modified app and more), and
 checks that only the good one passes; the Developer ID branch runs with fake
-`codesign`, `spctl` and `stapler`. `hack/ci.sh` runs it around its rehearsal
+`codesign`, `spctl` and `stapler`, and the release index checks with fixture
+assets and a fake `k3sm-verify-index`. `hack/ci.sh` runs it around its rehearsal
 app. The script signs, notarizes and uploads nothing.
 
 ## The pieces
