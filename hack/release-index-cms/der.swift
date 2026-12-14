@@ -15,9 +15,9 @@ limitations under the License.
 */
 
 // der.swift -- the few CMS edits the fixture generator needs that openssl has
-// no command for. Run by make-fixtures.sh as `swift der.swift <command> ...`;
-// it is a hack tool, not part of the package, and reads only files the
-// generator itself wrote.
+// no command for. Compiled and run by make-fixtures.sh and by
+// hack/release/sign-index.sh (on the signer's output and on the timestamp
+// token the authority returned); it is a hack tool, not part of the package.
 //
 //   signature <in.p7m> <out>              write signer 0's signature value
 //   add-token <in.p7m> <token> <out.p7m>  add an RFC 3161 timestamp token to

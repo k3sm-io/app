@@ -50,7 +50,8 @@ script. In order, it:
    `<stage-dir>.app-build/k3sm_<version>_darwin_arm64.dmg`
 6. checks the image: its exact name; `codesign` against the Developer ID
    requirement, `stapler validate` and `spctl`; then, mounted read-only, a
-   root holding only `k3sm.app` and the `Applications` link, the checks of
+   root holding only `k3sm.app` and the `Applications` link (and at most a
+   `.fseventsd` directory), the checks of
    step 4 again, the app's signature, staple and compiled Team ID pin, and no
    `K3smTeamID` in its `Info.plist`
 7. for a final release of v0.3.0 or later (a release candidate and an
@@ -149,32 +150,37 @@ With a tag it downloads `k3sm_<version>_darwin_arm64.dmg` and
 `k3sm_<version>_checksums.txt` from the release (https only, no credential)
 into a fresh private temporary directory and checks, failing on any miss:
 
-1. the image's exact name, and exactly one checksums line for it whose sha256
-   matches
-2. the image's Developer ID signature (`codesign --verify --strict` against
+1. the image's exact name (a release is `k3sm_<version>_darwin_arm64.dmg`)
+2. exactly one checksums line for it, whose sha256 matches the image's
+3. the image's Developer ID signature (`codesign --verify --strict` against
    the Developer ID requirement, and `--team-id` when given), `spctl -a -t
    open --context context:primary-signature` and `stapler validate`
-3. mounted read-only without browsing: the volume name `k3sm`, a root holding
-   exactly `k3sm.app` and an `Applications` symlink to `/Applications`
-4. the app's bundle id, version and `codesign --verify --strict --deep`; for a
-   release, its Developer ID team, staple and compiled Team ID pin
+4. nothing is mounted unless 1 to 3 pass; `hdiutil verify` is not run, since
+   the checksum already binds the bytes to the published line
+5. mounted read-only without browsing: the volume name `k3sm`, a root holding
+   exactly `k3sm.app` and an `Applications` symlink to `/Applications` (and
+   at most a `.fseventsd` directory)
+6. the app's bundle id, version, no `K3smTeamID` key in `Info.plist`,
+   `codesign --verify --strict --deep`, and no file in the bundle with more
+   than one link
+7. for a release, the app's Developer ID team, staple and compiled Team ID pin
 
 For a final tag of v0.3.0 or later, the releases that carry a signed release
 index, it also downloads `k3sm_<version>_release-index.p7m` and its alias
 `k3sm_release-index.p7m`, and after the checks above requires:
 
-5. exactly one checksums line for each of the two names, with the same
+8. exactly one checksums line for each of the two names, with the same
    sha256, and each downloaded file hashing to it
-6. the alias byte-equal to the versioned index
-7. `k3sm-verify-index <index> --team-id <TEAMID> --kind stable --expect-tag
-   <tag>` exiting 0. `--team-id` is required for such a tag; without it the
-   run fails before any download. The verifier is built here with `swift
-   build -c release --product k3sm-verify-index`, or `--verify-index-tool`
-   names it
-8. the printed `image.name`, `image.sha256` and `image.size` equal to the
-   downloaded image's name, sha256 and size, `archive.name` and
-   `archive.sha256` equal to the tarball's line in the checksums file, and
-   `p7m.sha256` equal to the downloaded index's sha256
+9. the alias byte-equal to the versioned index
+10. `k3sm-verify-index <index> --team-id <TEAMID> --kind stable --expect-tag
+    <tag>` exiting 0. `--team-id` is required for such a tag; without it the
+    run fails before any download. The verifier is built here with `swift
+    build -c release --product k3sm-verify-index`, or `--verify-index-tool`
+    names it
+11. the printed `image.name`, `image.sha256` and `image.size` equal to the
+    downloaded image's name, sha256 and size, `archive.name` and
+    `archive.sha256` equal to the tarball's line in the checksums file, and
+    `p7m.sha256` equal to the downloaded index's sha256
 
 A release candidate and a tag below v0.3.0 carry no index and are checked as
 before, with no verifier run.
@@ -190,7 +196,7 @@ digest matches, and a HEAD request for
 `releases/latest/download/k3sm_release-index.p7m` redirecting to that tag's
 alias.
 
-Nothing is mounted until 1 and 2 pass. `--image` runs the same checks on a
+Nothing is mounted until 1 to 3 pass. `--image` runs the same checks on a
 local image; an image named `-unsigned.dmg` is a rehearsal and must instead be
 unsigned with an ad-hoc app. `--self-test` builds real images, a good
 rehearsal image and broken copies (wrong checksum, no `Applications` link, an

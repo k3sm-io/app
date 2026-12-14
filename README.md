@@ -1552,15 +1552,21 @@ shows as `node`, and an address equal to a node's name shows its masked name.
 ## Releases
 
 A k3sm release that carries the app attaches
-`k3sm_<version>_darwin_arm64.dmg`, listed in `k3sm_<version>_checksums.txt`.
-The image holds `k3sm.app` and an `Applications` link to drag it onto. To
-check a release's image the way a user receives it (the checksum, the
-Developer ID signature, Gatekeeper's verdict, the staple, and the image's
-layout, mounted read-only):
+`k3sm_<version>_darwin_arm64.dmg`, listed in `k3sm_<version>_checksums.txt`. A
+final release of v0.3.0 or later also attaches the signed release index,
+`k3sm_<version>_release-index.p7m` and its alias `k3sm_release-index.p7m`,
+both listed in the checksums file. The image holds `k3sm.app` and an
+`Applications` link to drag it onto. To check a release the way a user
+receives it, the command verifies the image's checksum, its Developer ID
+signature, Gatekeeper's verdict, the staple, and the image's layout (mounted
+read-only), and for a release with an index, the index's signature and the
+fields that bind it to the image and the archive:
 
 ```sh
-hack/release/verify-release.sh vX.Y.Z
+hack/release/verify-release.sh vX.Y.Z --team-id <TEAMID>
 ```
+
+`--team-id` is required for a release with an index and optional otherwise.
 
 `hack/release/release.sh --rehearsal --version vX.Y.Z` builds the same image
 unsigned, with an ad-hoc signed app, as
