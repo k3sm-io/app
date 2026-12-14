@@ -24,6 +24,11 @@ v0.3.0 or later carries a signed release index and needs
 release refuses both, and a release candidate carries no index from this
 script. In order, it:
 
+0. for a final release of v0.3.0 or later only, right after the checks that
+   precede step 1 and before anything is signed: builds `k3sm-write-index`
+   and `k3sm-verify-index` (`swift build -c release --product ...`, under
+   the scrubbed environment), so a toolchain failure costs no notarization
+   cycle; steps 7 and 9 run those binaries
 1. runs the k3sm checkout's `hack/release/publish.sh --through-verify`,
    which stages, signs, verifies and packages the k3sm tree at
    `<stage-dir>`, then seals it
@@ -49,9 +54,8 @@ script. In order, it:
    step 4 again, the app's signature, staple and compiled Team ID pin, and no
    `K3smTeamID` in its `Info.plist`
 7. for a final release of v0.3.0 or later (a release candidate and an
-   earlier tag skip steps 7 to 9): builds `k3sm-write-index` and
-   `k3sm-verify-index` (`swift build -c release --product ...`, under the
-   scrubbed environment), then writes the stable index document
+   earlier tag skip steps 0 and 7 to 9): `k3sm-write-index` writes the
+   stable index document
    `<stage-dir>.index/k3sm_<version>_release-index.json` into a new private
    (0700) directory, from the tag, the current UTC second as `issuedAt`
    (taken once the image is final), the two minimums, the image (the writer
@@ -65,11 +69,15 @@ script. In order, it:
    before step 1)
 9. runs `k3sm-verify-index <p7m> --team-id <TEAMID> --kind stable
    --expect-tag <tag>`, refuses on a non-zero exit, and refuses unless its
-   printed `tag`, `issuedAt`, `image.sha256`, `image.size`, `archive.sha256`
-   and `payloadManifest.sha256` are exactly the values step 7 wrote and its
-   `p7m.sha256` is the file's SHA-256
+   printed `tag`, `issuedAt`, `minimumSupportedTag`, `image.name`,
+   `image.sha256`, `image.size`, `archive.name`, `archive.sha256` and
+   `payloadManifest.sha256` are exactly the values step 7 wrote (the two
+   names those of the tag) and its `p7m.sha256` is the file's SHA-256.
+   `minimumMacOS` is not compared, because the verifier does not print it
 10. runs `publish.sh --upload --disk-image <the image>`, with `--release-index
-   <the .p7m>` when steps 7 to 9 ran, which checks the seal, the tree, the
+   <the .p7m>` when steps 7 to 9 ran; immediately before that call it hashes
+   the `.p7m` again with `shasum -a 256` and refuses (`index-mismatch`) when
+   the file no longer has the `p7m.sha256` step 9 printed. `publish.sh` checks the seal, the tree, the
    image and the index again before the draft release, then verifies the
    draft and promotes it
 
@@ -106,7 +114,7 @@ the release's checksums format (`<sha256>  <name>`), and runs
 it then builds `k3sm-write-index` and writes the stable index document into
 `<out-dir>/index` for its shape only, from real values: the rehearsal
 image's bytes (through a hard link under the release image name, removed
-afterwards), a tarball of the staged tree written beside it, and the tree's
+on every exit, an interrupt or `TERM` included), a tarball of the staged tree written beside it, and the tree's
 `PAYLOAD-SHA256`; the minimums default to `Package.swift`'s macOS version
 and the tag itself. It never calls `sign-index.sh` or `k3sm-verify-index`.
 Every script it

@@ -65,10 +65,12 @@
 #      --deep against the requirement, stapler validate, the compiled Team ID
 #      pin, and no K3smTeamID key in Info.plist
 #   For a final release of v0.3.0 or later only (a release candidate and an
-#   earlier tag skip 7 to 9 and pass no index):
-#   7. swift build -c release --product k3sm-write-index and --product
-#      k3sm-verify-index, in this repo under the scrubbed environment (below);
-#      then k3sm-write-index writes the stable release index document
+#   earlier tag skip 0 and 7 to 9 and pass no index):
+#   0. before step 1 signs anything, right after the checks that precede it:
+#      swift build -c release --product k3sm-write-index and --product
+#      k3sm-verify-index, in this repo under the scrubbed environment (below),
+#      so a toolchain failure costs no signing or notarization cycle
+#   7. the k3sm-write-index step 0 built writes the stable release index document
 #      <stage-dir>.index/k3sm_<version>_release-index.json (the directory
 #      private, 0700, and new) from the tag, --issued-at the current UTC second
 #      (taken once the image is final and its hash re-checked), the two
@@ -81,11 +83,17 @@
 #      run that needs it stops, naming it, before anything is signed or
 #      uploaded (checked before step 1, and again here) when it is missing or
 #      not executable
-#   9. k3sm-verify-index <p7m> --team-id <TEAMID> --kind stable --expect-tag
-#      <tag> must exit 0, and its printed tag, issuedAt, image.sha256,
-#      image.size, archive.sha256 and payloadManifest.sha256 must be exactly
-#      the values step 7 wrote, and its p7m.sha256 the file's shasum -a 256
-#  10. publish.sh --upload --disk-image <the image> [--release-index <p7m>]
+#   9. the k3sm-verify-index step 0 built: k3sm-verify-index <p7m> --team-id
+#      <TEAMID> --kind stable --expect-tag <tag> must exit 0, and its printed
+#      tag, issuedAt, minimumSupportedTag, image.name, image.sha256,
+#      image.size, archive.name, archive.sha256 and payloadManifest.sha256
+#      must be exactly the values step 7 wrote (the two names those of the
+#      tag), and its p7m.sha256 the file's shasum -a 256. minimumMacOS is not
+#      compared: the verifier does not print it
+#  10. publish.sh --upload --disk-image <the image> [--release-index <p7m>];
+#      immediately before it, the p7m is hashed again with shasum -a 256 and
+#      the release refuses (index-mismatch) unless that is still the
+#      p7m.sha256 the verifier printed at step 9
 #
 # --plan --version <tag> prints index_step=yes|no (yes exactly for a final of
 # v0.3.0 or later) and index_signer=present|missing (whether
@@ -136,7 +144,7 @@
 # writer only) and writes the stable index document into <out-dir>/index
 # (0700), for its shape only, from real values: the rehearsal image's own
 # bytes (through a hard link under the release image name the document
-# requires, removed afterwards), a tarball of the staged tree written beside
+# requires, removed on every exit, HUP, INT and TERM included), a tarball of the staged tree written beside
 # the document, and the tree's PAYLOAD-SHA256. It never calls sign-index.sh or
 # k3sm-verify-index, and the document goes nowhere.
 #
@@ -571,13 +579,16 @@ index_line() {
 	awk -v k="$2: " 'index($0, k) == 1 { v = substr($0, length(k) + 1); n++ } END { if (n != 1) exit 1; print v }' <<<"$1"
 }
 
-# verified_index_problems <output> <p7m> <tag> <issued-at> <image-sha256>
-# <image-size> <archive-sha256> <manifest-sha256>: every printed field that is
-# not the value the release wrote, and a p7m.sha256 that is not the file's.
+# verified_index_problems <output> <p7m> <tag> <issued-at> <minimum-tag>
+# <image-sha256> <image-size> <archive-sha256> <manifest-sha256>: every printed
+# field that is not the value the release wrote (image.name and archive.name
+# against image_name and archive_name of the tag), and a p7m.sha256 that is
+# not the file's. minimumMacOS is not compared: the verifier does not print it.
 verified_index_problems() {
 	local out="$1" rc=0 key want got
-	set -- "p7m.sha256=$(sha256_of "$2")" "tag=$3" "issuedAt=$4" "image.sha256=$5" "image.size=$6" \
-		"archive.sha256=$7" "payloadManifest.sha256=$8"
+	set -- "p7m.sha256=$(sha256_of "$2")" "tag=$3" "issuedAt=$4" "minimumSupportedTag=$5" \
+		"image.name=$(image_name "$3")" "image.sha256=$6" "image.size=$7" \
+		"archive.name=$(archive_name "$3")" "archive.sha256=$8" "payloadManifest.sha256=$9"
 	for want in "$@"; do
 		key="${want%%=*}" want="${want#*=}"
 		if ! got="$(index_line "$out" "$key")"; then
@@ -592,7 +603,7 @@ verified_index_problems() {
 # run_full: steps 1 to 10 of the header, over the globals parse_full sets.
 run_full() {
 	local publish build img core problems seal_sum seal_tag index=0 idx_dir="" json="" p7m=""
-	local writer verifier issued img_sum img_size tar_sum out
+	local writer verifier issued img_sum img_size tar_sum out p7m_sum now_sum
 	publish="$K3SM_CHECKOUT/hack/release/publish.sh"
 	build="$STAGE.app-build"
 	core="$(core_version "$VERSION")"
@@ -606,6 +617,10 @@ run_full() {
 			die "no executable $SIGN_INDEX: $VERSION needs a signed release index; nothing was signed or uploaded"
 		[ -n "$MIN_MACOS" ] && [ -n "$MIN_TAG" ] || die "$VERSION needs --minimum-macos and --minimum-supported-tag"
 		[ ! -e "$idx_dir" ] || die "$idx_dir already exists; remove it or choose another --stage-dir"
+		# Before step 1, so a toolchain failure costs no signing or notarization.
+		echo "==> 0/10 build k3sm-write-index and k3sm-verify-index (before anything is signed)"
+		writer="$(swift_tool k3sm-write-index)" || die "could not build k3sm-write-index; nothing was signed or uploaded"
+		verifier="$(swift_tool k3sm-verify-index)" || die "could not build k3sm-verify-index; nothing was signed or uploaded"
 	fi
 
 	echo "==> 1/10 publish.sh --through-verify (stage, sign, verify, package, seal)"
@@ -658,9 +673,7 @@ run_full() {
 		idx_dir="$STAGE.index"
 		json="$idx_dir/$(index_json_name "$VERSION")"
 		p7m="$idx_dir/$(index_p7m_name "$VERSION")"
-		echo "==> 7/10 build k3sm-write-index and k3sm-verify-index, write the release index"
-		writer="$(swift_tool k3sm-write-index)" || die "could not build k3sm-write-index; nothing was uploaded"
-		verifier="$(swift_tool k3sm-verify-index)" || die "could not build k3sm-verify-index; nothing was uploaded"
+		echo "==> 7/10 k3sm-write-index (write the release index)"
 		mkdir -m 700 "$idx_dir" || die "cannot create $idx_dir"
 		img_size="$(stat -f %z "$img")"
 		[ "$(sha256_of "$img")" = "$img_sum" ] || refuse image-changed "the image changed after its checks; nothing was uploaded."
@@ -680,10 +693,11 @@ run_full() {
 		echo "==> 9/10 k3sm-verify-index (the app's verifier, against what was written)"
 		out="$(scrubbed "$verifier" "$p7m" --team-id "$TEAM_ID" --kind stable --expect-tag "$VERSION")" ||
 			refuse index-unverified "k3sm-verify-index rejects the signed release index; nothing was uploaded."
-		if ! problems="$(verified_index_problems "$out" "$p7m" "$VERSION" "$issued" "$img_sum" "$img_size" "$tar_sum" "$seal_sum")"; then
+		if ! problems="$(verified_index_problems "$out" "$p7m" "$VERSION" "$issued" "$MIN_TAG" "$img_sum" "$img_size" "$tar_sum" "$seal_sum")"; then
 			printf '%s\n' "$problems" >&2
 			refuse index-mismatch "the signed release index does not name exactly this release; nothing was uploaded."
 		fi
+		p7m_sum="$(index_line "$out" p7m.sha256)"
 		index_args=(--release-index "$p7m")
 	else
 		echo "==> 7-9/10 no release index: $VERSION is a release candidate or below v0.3.0"
@@ -692,6 +706,14 @@ run_full() {
 	echo "==> 10/10 publish.sh --upload --disk-image${index_args[*]:+ --release-index} (it checks everything again)"
 	local repo_args=()
 	[ -z "$REPO" ] || repo_args=(--repo "$REPO")
+	if [ "$index" = 1 ]; then
+		# The file uploaded is the file verified: hash it again, last thing.
+		now_sum="$(shasum -a 256 "$p7m" | cut -d' ' -f1)" || now_sum=""
+		if [ "$now_sum" != "$p7m_sum" ]; then
+			echo "    $(index_p7m_name "$VERSION") sha256 is now '$now_sum', not the p7m.sha256 '$p7m_sum' k3sm-verify-index printed" >&2
+			refuse index-mismatch "the signed release index changed after its verification; nothing was uploaded."
+		fi
+	fi
 	"$publish" --upload --version "$VERSION" --stage-dir "$STAGE" --team-id "$TEAM_ID" \
 		--notes-file "$NOTES" --disk-image "$img" ${index_args[@]+"${index_args[@]}"} ${repo_args[@]+"${repo_args[@]}"} ||
 		die "publish.sh --upload failed; see its output"
@@ -850,29 +872,52 @@ run_rehearsal() {
 	echo "    install its payload through the CLI: sudo $tree/k3sm install"
 }
 
+# The rehearsal's temporary hard link to its image, and its cleanup: remove
+# the link, then its shape directory if that is empty. Safe to run twice.
+REHEARSAL_LINK=""
+remove_rehearsal_link() {
+	[ -n "$REHEARSAL_LINK" ] || return 0
+	rm -f "$REHEARSAL_LINK"
+	rmdir "$(dirname "$REHEARSAL_LINK")" 2>/dev/null || true
+	REHEARSAL_LINK=""
+}
+
 # rehearsal_index <tree> <image>: build k3sm-write-index and write the stable
 # index document for the rehearsal into <out-dir>/index (0700), from real
 # values: the image's own bytes (through a hard link under the release name
-# the document requires, removed afterwards), a tarball of the staged tree
-# beside the document, and the tree's PAYLOAD-SHA256. Prints the document's
-# path. It signs, verifies and publishes nothing.
+# the document requires, removed on every exit, an interrupt or a TERM
+# included), a tarball of the staged tree beside the document, and the tree's
+# PAYLOAD-SHA256. Prints the document's path. It signs, verifies and publishes
+# nothing.
+# Run it only in a command substitution: its EXIT, HUP, INT and TERM traps
+# remove the link and must not replace the caller's; it clears them again
+# before it returns.
 rehearsal_index() {
-	local tree="$1" img="$2" dir writer link tarball
+	local tree="$1" img="$2" dir writer link tarball rc=0
 	dir="$OUT_DIR/index"
 	writer="$(swift_tool k3sm-write-index)" || { echo "release: could not build k3sm-write-index" >&2; return 1; }
-	mkdir -m 700 "$dir" "$dir/shape" || return 1
-	tarball="$dir/$(archive_name "$VERSION")"
-	(cd "$tree" && COPYFILE_DISABLE=1 tar --no-mac-metadata -czf "$tarball" .) || return 1
 	link="$dir/shape/$(image_name "$VERSION")"
-	ln "$img" "$link" || return 1
-	if ! write_index "$writer" "$VERSION" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$MIN_MACOS" "$MIN_TAG" "$link" \
-		"$(sha256_of "$tarball")" "$(sha256_of "$tree/PAYLOAD-SHA256")" "$dir/$(index_json_name "$VERSION")" >&2; then
-		rm -f "$link"
-		rmdir "$dir/shape"
+	REHEARSAL_LINK="$link"
+	trap 'remove_rehearsal_link' EXIT
+	trap 'remove_rehearsal_link; exit 129' HUP
+	trap 'remove_rehearsal_link; exit 130' INT TERM
+	if ! mkdir -m 700 "$dir" "$dir/shape"; then
+		remove_rehearsal_link
+		trap - EXIT HUP INT TERM
 		return 1
 	fi
-	rm -f "$link"
-	rmdir "$dir/shape"
+	tarball="$dir/$(archive_name "$VERSION")"
+	if ! (cd "$tree" && COPYFILE_DISABLE=1 tar --no-mac-metadata -czf "$tarball" .); then
+		rc=1
+	elif ! ln "$img" "$link"; then
+		rc=1
+	elif ! write_index "$writer" "$VERSION" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$MIN_MACOS" "$MIN_TAG" "$link" \
+		"$(sha256_of "$tarball")" "$(sha256_of "$tree/PAYLOAD-SHA256")" "$dir/$(index_json_name "$VERSION")" >&2; then
+		rc=1
+	fi
+	remove_rehearsal_link
+	trap - EXIT HUP INT TERM
+	[ "$rc" = 0 ] || return 1
 	printf '%s' "$dir/$(index_json_name "$VERSION")"
 }
 
@@ -1203,13 +1248,17 @@ EOF
 	# sizes the image like the real one and writes `key: value` lines; the
 	# signer copies them; the verifier prints them back with p7m.sha256.
 	# FAKE_VERIFY_INDEX_FAIL makes the verifier refuse, FAKE_VERIFY_INDEX_BEND
-	# (a key) makes it print another value for that key.
+	# (a key) makes it print another value for that key. FAKE_SWIFT_FAIL makes
+	# swift build fail; FAKE_WRITE_INDEX_SIGNAL (a signal name) makes the
+	# writer send it to its parent, the shell that started it, and to itself,
+	# as a ^C reaches the whole foreground group.
 	local B="$T/bin"
 	mkdir -p "$B"
 	cat >"$F/swift" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "swift $*" >>"$FAKE_TOOL_LOG"
 [ "${1:-}" = build ] || exit 97
+[ -z "${FAKE_SWIFT_FAIL:-}" ] || exit 1
 for a in "$@"; do
 	if [ "$a" = --show-bin-path ]; then echo "$FAKE_BIN"; exit 0; fi
 done
@@ -1219,6 +1268,7 @@ EOF
 #!/usr/bin/env bash
 set -euo pipefail
 printf '%s\n' "k3sm-write-index $*" >>"$FAKE_TOOL_LOG"
+if [ -n "${FAKE_WRITE_INDEX_SIGNAL:-}" ]; then kill -s "$FAKE_WRITE_INDEX_SIGNAL" "$PPID" "$$"; exit 1; fi
 tag="" at="" mac="" mtag="" image="" aname="" asum="" msum="" out=""
 while [ $# -gt 0 ]; do
 	case "$1" in
@@ -1322,7 +1372,9 @@ EOF
 	local img_ok="$T/run-ok/stage.app-build/k3sm_1.2.3_darwin_arm64.dmg"
 	check "a good run passes" eval '[ "$CASE_RC" = 0 ] && out_has "released v1.2.3"'
 	local want_order got_order
-	want_order="publish.sh --through-verify
+	want_order="swift build
+swift build
+publish.sh --through-verify
 build-app.sh
 sign-and-notarize.sh
 codesign --verify --strict -R=
@@ -1332,15 +1384,13 @@ hdiutil attach -readonly -nobrowse -noautoopen -mountpoint
 codesign --verify --strict --deep -R=
 xcrun stapler validate
 hdiutil detach
-swift build
-swift build
 k3sm-write-index --tag v1.2.3
 sign-index.sh --in
 k3sm-verify-index $T/run-ok/stage.index/k3sm_1.2.3_release-index.p7m
 publish.sh --upload"
 	printf '%s\n' "$want_order" >"$T/order"
 	got_order="$(awk 'NR == FNR { p[++n] = $0; next } FNR == 1 { i = 1 } i <= n && index($0, p[i]) == 1 { i++ } END { print i - 1 }' "$T/order" "$log")"
-	check "the calls run in order: through-verify, build-app, sign, image checks, mount, write-index, sign-index, verify-index, upload" \
+	check "the calls run in order: tool builds, through-verify, build-app, sign, image checks, mount, write-index, sign-index, verify-index, upload" \
 		eval '[ "$got_order" = 16 ] && [ "$(grep -c "^publish.sh" "$log")" = 2 ] && [ "$(tail -1 "$log" | cut -d" " -f1-2)" = "publish.sh --upload" ]'
 	check "through-verify gets the stage, cp-build, ldflags, identity and Team ID" \
 		logged "^publish.sh --through-verify --version v1.2.3 --stage-dir $T/run-ok/stage --cp-build $T/cp --ldflags -X fixture --identity $id --team-id $team\$"
@@ -1351,6 +1401,8 @@ publish.sh --upload"
 	local idx_ok="$T/run-ok/stage.index" seal_ok="$T/run-ok/stage.seal"
 	check "upload gets exactly the checked image and the verified release index" \
 		logged "^publish.sh --upload --version v1.2.3 --stage-dir $T/run-ok/stage --team-id $team --notes-file $T/notes.md --disk-image $img_ok --release-index $idx_ok/k3sm_1.2.3_release-index.p7m\$"
+	check "index: both tools are built before the first signing call (publish.sh --through-verify)" \
+		eval '[ "$(grep -c "^swift build" "$log")" = 4 ] && [ -z "$(awk "/^publish.sh --through-verify/ { s = 1 } s && /^swift / { print }" "$log")" ] && [ "$(awk "/^swift build .*--product k3sm-verify-index\$/ { print NR; exit }" "$log")" -lt "$(awk "/^publish.sh --through-verify/ { print NR; exit }" "$log")" ]'
 	check "index: both tools are built in release mode, the writer first" \
 		eval '[ "$(grep "^swift build" "$log" | grep -c -- "-c release")" = 4 ] && [ "$(grep -m1 "^swift build .*--product" "$log" | sed "s/.*--product //")" = k3sm-write-index ] && logged "^swift build .*--product k3sm-verify-index\$"'
 	check "index: the writer gets the tag, a UTC second, the minimums, the checked image, the archive and the seal's two hashes" \
@@ -1403,7 +1455,7 @@ publish.sh --upload"
 	check "a k3sm-verify-index refusal (non-zero exit) stops before upload" \
 		eval '[ "$CASE_RC" = 3 ] && out_has "REFUSE: index-unverified" && logged "^k3sm-verify-index" && not_logged "^publish.sh --upload"'
 	local key
-	for key in tag issuedAt image.sha256 image.size archive.sha256 payloadManifest.sha256 p7m.sha256; do
+	for key in tag issuedAt minimumSupportedTag image.name image.sha256 image.size archive.name archive.sha256 payloadManifest.sha256 p7m.sha256; do
 		full_case "bend-$key"
 		export FAKE_VERIFY_INDEX_BEND="$key"
 		run_case in_fakes run_full
@@ -1411,6 +1463,28 @@ publish.sh --upload"
 		check "a verified index whose $key differs from what was written stops before upload" \
 			eval '[ "$CASE_RC" = 3 ] && out_has "REFUSE: index-mismatch" && out_has "index.s $key is .bent." && not_logged "^publish.sh --upload"'
 	done
+	# A hook after step 9's checks: verified_index_problems runs as before,
+	# then the p7m changes, before the re-hash that precedes the upload.
+	tamper_after_verify() {
+		eval "orig_verified_index_problems() $(declare -f verified_index_problems | tail -n +2)"
+		verified_index_problems() {
+			local rc=0
+			orig_verified_index_problems "$@" || rc=$?
+			printf 'tampered\n' >>"$2"
+			return "$rc"
+		}
+		run_full
+	}
+	full_case p7m-changed
+	run_case in_fakes tamper_after_verify
+	check "a p7m changed between its verification and the upload stops before upload, naming p7m.sha256" \
+		eval '[ "$CASE_RC" = 3 ] && out_has "REFUSE: index-mismatch" && out_has "changed after its verification" && out_has "not the p7m.sha256" && logged "^k3sm-verify-index" && not_logged "^publish.sh --upload"'
+	full_case swift-fails
+	export FAKE_SWIFT_FAIL=1
+	run_case in_fakes run_full
+	unset FAKE_SWIFT_FAIL
+	check "a failing tool build stops before step 1 signs anything" \
+		eval '[ "$CASE_RC" = 1 ] && out_has "could not build k3sm-write-index" && logged "^swift build" && not_logged "^publish.sh" && not_logged "sign" && [ ! -e "$T/run-swift-fails/stage" ]'
 
 	echo "the index decisions and flags"
 	local itag
@@ -1755,6 +1829,32 @@ publish.sh --upload"
 		eval '[ "$CASE_RC" = 0 ] && grep -qx "image.sha256: $(shasum -a 256 "$rfimg" | cut -d" " -f1)" "$rfidx/k3sm_1.2.3_release-index.json" && grep -qx "archive.sha256: $(shasum -a 256 "$rfidx/k3sm_1.2.3_darwin_arm64.tar.gz" | cut -d" " -f1)" "$rfidx/k3sm_1.2.3_release-index.json" && grep -qx "payloadManifest.sha256: $(shasum -a 256 "$T/reh-final/out/stage/PAYLOAD-SHA256" | cut -d" " -f1)" "$rfidx/k3sm_1.2.3_release-index.json" && grep -qx "minimumSupportedTag: v1.2.3" "$rfidx/k3sm_1.2.3_release-index.json" && [ "$(stat -f %Lp "$rfidx")" = 700 ] && [ ! -e "$rfidx/shape" ]'
 	check "a final rehearsal never calls the signer, the verifier or publish" \
 		eval 'logged "^k3sm-write-index --tag v1.2.3 " && not_logged "sign-index" && not_logged "verify-index" && not_logged "publish.sh" && not_logged "sign-and-notarize" && [ -z "$(identity_signs "$log")" ]'
+	rehearsal_case final-term v1.2.3
+	export FAKE_WRITE_INDEX_SIGNAL=TERM
+	run_case in_fakes run_rehearsal
+	unset FAKE_WRITE_INDEX_SIGNAL
+	check "a TERM while the rehearsal writes its index leaves no hard link and no shape directory" \
+		eval '[ "$CASE_RC" = 1 ] && logged "^k3sm-write-index --tag v1.2.3 " && [ -d "$T/reh-final-term/out/index" ] && [ ! -e "$T/reh-final-term/out/index/shape" ] && [ "$(stat -f %l "$T/reh-final-term/out/k3sm_1.2.3_darwin_arm64-unsigned.dmg")" = 1 ]'
+	rehearsal_case final-int v1.2.3
+	export FAKE_WRITE_INDEX_SIGNAL=INT
+	run_case in_fakes run_rehearsal
+	unset FAKE_WRITE_INDEX_SIGNAL
+	check "an INT while the rehearsal writes its index leaves no hard link and no shape directory" \
+		eval '[ "$CASE_RC" = 1 ] && logged "^k3sm-write-index --tag v1.2.3 " && [ ! -e "$T/reh-final-int/out/index/shape" ] && [ "$(stat -f %l "$T/reh-final-int/out/k3sm_1.2.3_darwin_arm64-unsigned.dmg")" = 1 ]'
+	mkdir -p "$T/link-direct/shape"
+	: >"$T/link-direct/img"
+	ln "$T/link-direct/img" "$T/link-direct/shape/k3sm_1.2.3_darwin_arm64.dmg"
+	trap_probe() {
+		local before
+		trap 'echo caller-trap' USR1
+		before="$(trap -p USR1)"
+		REHEARSAL_LINK="$T/link-direct/shape/k3sm_1.2.3_darwin_arm64.dmg"
+		remove_rehearsal_link
+		remove_rehearsal_link
+		[ -n "$before" ] && [ "$(trap -p USR1)" = "$before" ] && [ -z "$REHEARSAL_LINK" ]
+	}
+	check "remove_rehearsal_link removes the link and its empty directory, runs twice, and leaves other traps" \
+		eval '( trap_probe ) && [ ! -e "$T/link-direct/shape" ] && [ "$(stat -f %l "$T/link-direct/img")" = 1 ]'
 	rehearsal_case rc-noindex v1.2.3-rc.1
 	run_case in_fakes run_rehearsal
 	check "an rc rehearsal writes no index document" eval '[ "$CASE_RC" = 0 ] && not_logged "^swift " && not_logged "k3sm-write-index" && [ ! -e "$T/reh-rc-noindex/out/index" ]'
