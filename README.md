@@ -333,7 +333,10 @@ login** in the app's Settings turns it off or on again (see
     day, dark by night) with a headline figure where the data has one (pods
     running, nodes with pods, restarts in the last hour, free space on the
     data volume): CPU and memory per node over the last hour (as shares of
-    what each node offers, one point per metrics sample, about 240 per node), pods by
+    each node’s allocatable cores or bytes). The solid line covers the whole
+    Mac including pods. The dashed line sums running pods with complete
+    measurements. Click either chart for quantities and node details.
+    The other charts show pods by
     phase and by node, container restarts in the last hour (the rise in
     each pod's restart count between pod-list reads, in five-minute bars),
     image count and size by node, the bound claims' capacity against the

@@ -54,6 +54,40 @@ struct StatsTests {
 
     static let gib: Int64 = 1_073_741_824
 
+    @Test("Whole Mac and running pods use the same node budget, with gaps for incomplete samples")
+    func usageScopes() throws {
+        var history = StatsHistory()
+        var node = ClusterNode(name: "summit", ready: true, allocatableMilliCPU: 4000, allocatableMemoryBytes: 8 * Self.gib)
+        node.conditions = [NodeCondition(type: "MemoryPressure", status: "False", reason: nil, lastTransition: nil)]
+        let pods = [Self.pod("a"), Self.pod("b"), Self.pod("c", node: "linden"), Self.pod("done", phase: "Succeeded")]
+        let host = NodeUsage(name: "summit", cores: 2, memoryBytes: 4 * Self.gib)
+        let usage = PodUsage(cores: 0.25, memoryBytes: Self.gib / 64)
+        func poll(_ values: [String: PodUsage]?) -> MetricsReading {
+            .sampled(MetricsSample(nodes: ["summit": host], pods: values))
+        }
+        let full = poll(["shop/a": usage, "shop/b": usage, "shop/c": usage])
+        history.record(full, at: Self.at(0), pods: pods)
+        let cpu = try #require(StatsSeries.cpu(history, nodes: [node]).first)
+        #expect(cpu.latestHost == 50)
+        #expect(cpu.latestPods == 12.5)
+        let memory = try #require(StatsSeries.memory(history, nodes: [node]).first)
+        #expect(memory.latestHost == 50)
+        #expect(memory.latestPods == 0.390625)
+        #expect(StatsDisplay.latestLine([memory]).contains("0.39%"))
+        #expect(StatsDisplay.details(memory, chart: .memory).contains("Normal"))
+        history.record(poll(["shop/a": usage]), at: Self.at(15), pods: pods)
+        #expect(StatsSeries.cpu(history, nodes: [node]).first?.latestPods == nil)
+        history.record(full, at: Self.at(30), pods: pods)
+        let moved = [Self.pod("a", node: "linden"), Self.pod("b")]
+        let partial = try #require(Metrics.sum([["usage": ["cpu": "0"]]]))
+        history.record(poll(["shop/b": partial]), at: Self.at(45), pods: moved)
+        let latest = try #require(StatsSeries.cpu(history, nodes: [node]).first)
+        #expect(latest.podSegments.map { $0.map(\.percent) } == [[12.5], [12.5, 0]])
+        #expect(StatsSeries.memory(history, nodes: [node]).first?.latestPods == nil)
+        history.record(poll(nil), at: Self.at(60), pods: moved)
+        #expect(StatsDisplay.latestLine(StatsSeries.cpu(history, nodes: [node])).contains("unavailable"))
+    }
+
     struct UsageCase {
         let name: String
         let samples: [(Double, MetricsReading)]
