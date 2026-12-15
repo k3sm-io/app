@@ -39,6 +39,10 @@ public struct PodUsage: Equatable, Sendable {
     public let cores: Double
     public let memoryBytes: Int64
 
+    // A partial sum is not a measured zero in a node comparison.
+    var completeCPU = true
+    var completeMemory = true
+
     public init(cores: Double, memoryBytes: Int64) {
         self.cores = cores
         self.memoryBytes = memoryBytes
@@ -210,19 +214,23 @@ public enum Metrics {
     static func sum(_ containers: Any?) -> PodUsage? {
         var cores = 0.0
         var bytes: [Int64] = []
-        var any = false
-        for case let container as [String: Any] in containers as? [Any] ?? [] {
+        guard let rows = containers as? [[String: Any]], !rows.isEmpty else { return nil }
+        var cpuCount = 0
+        for container in rows {
             let usage = container["usage"] as? [String: Any] ?? [:]
             if let c = (usage["cpu"] as? String).flatMap(Quantity.cores) {
                 cores = min(WorkloadsDisplay.maxCores, cores + min(WorkloadsDisplay.maxCores, c))
-                any = true
+                cpuCount += 1
             }
             if let b = (usage["memory"] as? String).flatMap(Quantity.bytes) {
                 bytes.append(b)
-                any = true
             }
         }
-        return any ? PodUsage(cores: cores, memoryBytes: Quantity.sum(bytes) ?? .max) : nil
+        guard cpuCount > 0 || !bytes.isEmpty else { return nil }
+        var result = PodUsage(cores: cores, memoryBytes: Quantity.sum(bytes) ?? .max)
+        result.completeCPU = cpuCount == rows.count
+        result.completeMemory = bytes.count == rows.count
+        return result
     }
 }
 

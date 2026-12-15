@@ -406,9 +406,9 @@ public enum Help {
 
     /// The Stats tab's charts, one tag each.
     public enum Stats {
-        public static let cpu = HelpTag("CPU used per node, from metrics-server, as a share of allocatable",
+        public static let cpu = HelpTag("Inspect CPU for the whole Mac and its running pods",
                                         control: "stats: CPU chart", label: StatsChart.cpu.title)
-        public static let memory = HelpTag("Memory used per node, from metrics-server, as a share of allocatable",
+        public static let memory = HelpTag("Inspect memory for the whole Mac and its running pods",
                                            control: "stats: memory chart", label: StatsChart.memory.title)
         public static let podsByPhase = HelpTag("How many pods are in each phase, from the last pod list",
                                                 control: "stats: pods by phase chart", label: StatsChart.podsByPhase.title)
