@@ -23,7 +23,8 @@ import Testing
 @testable import K3smApp
 
 /// The console's strip rendered off screen into a bitmap, in light,
-/// dark and increased contrast, at its natural width and wider: each render
+/// dark and increased contrast, at its natural width and wider, with the
+/// search field and on a tab without one: each render
 /// must come back at the size asked for. With `K3SM_RENDER_DIR` set the
 /// renders are also written there as PNGs, for a person to look at; the
 /// test never opens a window and never touches the running app. Liquid
@@ -75,6 +76,13 @@ import Testing
         #expect(Self.pixels(glyph) != Self.pixels(plainDark))
         if let out { try Self.write(glyph, to: out.appendingPathComponent("strip-dark-hover-glyph.png")) }
         app.stripHover.hovered = nil
+        // A tab with no search field: the tabs keep their widths and places,
+        // and the field's room stays in the gap after them.
+        app.section = .cluster
+        let noSearch = try #require(Self.render(app: app, width: natural + 360, appearance: .aqua))
+        #expect(noSearch.width == Int(((natural + 360) * 2).rounded()))
+        if let out { try Self.write(noSearch, to: out.appendingPathComponent("strip-light-wide-no-search.png")) }
+        app.section = .nodes
         // Narrower than its natural width the strip scrolls; the render still comes back whole.
         let narrow = try #require(Self.render(app: app, width: 520, appearance: .aqua))
         #expect(narrow.width == 1040)

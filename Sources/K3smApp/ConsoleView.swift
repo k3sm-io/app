@@ -236,9 +236,11 @@ struct ConsoleContent: View {
 
 /// ConsoleStrip is the row above the tab, laid out like Safari's toolbar
 /// with compact tabs: the panel button that hides or shows the left panel in
-/// a capsule of its own, the tabs (`TabStrip`) taking the row's free width,
-/// the Developer mode badge while the developer-mode marker counts on a
-/// developer build, the tab's search field (on a tab with rows to search),
+/// a capsule of its own, the tabs (`TabStrip`), each at one fixed width and
+/// packed at the leading edge, a flexible gap that takes the row's free
+/// width, then at the trailing edge the Developer mode badge while the
+/// developer-mode marker counts on a developer build, the tab's search
+/// field (on a tab with rows to search),
 /// and one capsule (`StripButtonGroup`) holding the details button that shows
 /// or collapses the inspector, the tour button, the info button that opens
 /// the status panel, and the gear that opens Settings. A tab's bulk actions
@@ -261,15 +263,21 @@ struct ConsoleStrip: View {
     }
 
     var body: some View {
-        let natural = WindowFrame.stripScrollWidth(app.consoleMinimumInputs)
+        let inputs = app.consoleMinimumInputs
+        let natural = WindowFrame.stripScrollWidth(inputs)
         GeometryReader { geo in
+            // The search field's width comes out of the gap after the tabs,
+            // never from a tab (`TabStripLayout.row`).
+            let layout = TabStripLayout.row(labels: inputs.labels, room: Double(geo.size.width), natural: natural,
+                                            searchShown: searchShown)
+            let searchWidth = layout.search ?? TabStripLayout.searchMinimum
             // Narrower than its labels need, the strip scrolls sideways;
             // otherwise it is drawn as it always was, so the window can be
             // dragged by its background.
             if Overflow.scrolls(room: Double(geo.size.width), natural: natural) {
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal) {
-                        row(search: TabStripLayout.searchMinimum).frame(width: CGFloat(natural)).frame(maxHeight: .infinity)
+                        row(search: searchWidth).frame(width: CGFloat(natural)).frame(maxHeight: .infinity)
                     }
                     .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                     .onChange(of: app.section) { _, section in
@@ -281,7 +289,7 @@ struct ConsoleStrip: View {
                     }
                 }
             } else {
-                row(search: TabStripLayout.searchWidth(room: Double(geo.size.width), natural: natural))
+                row(search: searchWidth)
                     .frame(width: geo.size.width, height: geo.size.height)
             }
         }
@@ -299,11 +307,21 @@ struct ConsoleStrip: View {
         .onChange(of: app.statusPanelShown) { app.stripHover.hovered = nil }
     }
 
-    /// The strip's items: the panel button's group, the tabs with the free
-    /// width after them, the badge, the search field and the icon buttons'
-    /// group, with the strip's trailing half padding. The search field is
-    /// `search` wide (`TabStripLayout.searchWidth`), so the tabs, not the
-    /// field, take the room past it.
+    /// Whether the selected tab shows the search field in the strip: the
+    /// tabs with rows to search, the `switch` in `row(search:)`.
+    private var searchShown: Bool {
+        switch app.section {
+        case .workloads: app.workloadsView == .pods
+        case .nodes, .images, .services, .storage, .models: true
+        case .cluster, .builds, .stats: false
+        }
+    }
+
+    /// The strip's items: the panel button's group, the tabs at their fixed
+    /// widths, the flexible gap, the badge, the search field and the icon
+    /// buttons' group, with the strip's trailing half padding. The search
+    /// field is `search` wide (`TabStripLayout.searchWidth`); the gap, not a
+    /// tab, takes the room past it, so the tabs never move or resize.
     private func row(search searchWidth: Double) -> some View {
         let hover = app.stripHover
         return HStack(spacing: CGFloat(TabStripLayout.itemSpacing)) {
@@ -316,8 +334,8 @@ struct ConsoleStrip: View {
                     app.consolePanelCollapsed.toggle()
                 }
             }
-            // The tabs take the row's free width up to their widest;
-            // what is left sits after the last tab, before the controls.
+            // The tabs keep their fixed widths at the leading edge; the
+            // spacer is the gap that takes the row's free width.
             HStack(spacing: 0) {
                 TabStrip(selected: app.section, waiting: app.waiting, hover: hover) { app.section = $0 }
                     .tourTarget(.tabs, app.tour)
@@ -385,8 +403,8 @@ struct ConsoleStrip: View {
     }
 
     /// The tab's search field at `width`: its ideal 180 pt when the strip
-    /// has room, narrowing to `TabStripLayout.searchMinimum` before any tab
-    /// is squeezed.
+    /// has room, narrowing to `TabStripLayout.searchMinimum` as the gap after
+    /// the tabs closes; a tab is never squeezed for it.
     private func search(_ text: Binding<String>, width: Double) -> some View {
         TextField("Search", text: text).textFieldStyle(.roundedBorder).frame(width: CGFloat(width))
     }
