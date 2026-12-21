@@ -36,7 +36,7 @@
 #      disk images, mounted read-only: a good one passes, each broken one fails);
 #      measure-polls.sh --self-test (the poll-cost summary and its refusals)
 #   7. every .swift file carries the Apache-2.0 header
-#   8. no file exists under .github/workflows/ (no CI on GitHub, see CLAUDE.md)
+#   8. no file exists under .github/workflows/ (no CI on GitHub)
 #   9. the vendored status, alerts and datavol fixtures match a sibling k3sm
 #      checkout, when one exists; each vendored release index corpus (stable
 #      and candidate) matches k3sm's in both directions (the same file set, each file byte for

@@ -186,6 +186,6 @@ case "${1:-}" in
 *)
 	root="${1:-$here/..}"
 	root="$(cd "$root" && pwd)"
-	if check "$root"; then echo "    ok"; else echo "FAIL: help tags (see the standard in CLAUDE.md)"; exit 1; fi
+	if check "$root"; then echo "    ok"; else echo "FAIL: help tags (see the help-tag standard)"; exit 1; fi
 	;;
 esac
