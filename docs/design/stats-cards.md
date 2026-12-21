@@ -40,7 +40,7 @@ Out of scope:
    chart without the data for one shows no headline, never a zero. The contract sketch is
    `StatsHeadline` and `StatsCardLabel` in `Sources/K3smStatus/StatsCards.swift`; it is a
    proposal this design PR may change.
-6. **Strings and help tags follow the app's rules** (`CLAUDE.md`): every new string a card shows
+6. **Strings and help tags follow the app's rules**: every new string a card shows
    comes from `StatsDisplay` (or a type beside it in `K3smStatus`), every cluster-supplied part
    passes `StatusDisplay.clip`, and every new control or unlabelled mark gets its help tag from
    the catalog in `Sources/K3smStatus/Help.swift`.

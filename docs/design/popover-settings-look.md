@@ -51,7 +51,7 @@ Out of scope:
 4. **No dependency.** `Package.swift`, `hack/verify-deps.sh` and `hack/deps.allow` are not
    touched by any of the three parts.
 5. **Every new control gets a help tag from the catalog** in `Sources/K3smStatus/Help.swift`,
-   per `CLAUDE.md`; every new string the popover shows comes from `K3smStatus`, every
+   (the help-tag standard); every new string the popover shows comes from `K3smStatus`, every
    cluster-supplied part clipped by `StatusDisplay.clip`.
 6. **Contrast is stated per mode.** Every colour a part adds or reuses for text or a mark
    states its contrast ratio against its surface in the light and in the dark appearance, as
