@@ -2,7 +2,7 @@
 # Copyright The k3sm Authors.
 # SPDX-License-Identifier: Apache-2.0
 #
-# B739.sh -- the gate for Quit and the "Stop k3sm when I quit the app"
+# quit-stops-k3sm.sh -- the gate for Quit and the "Stop k3sm when I quit the app"
 # preference. Quit leaves k3sm running by default, as k3s keeps running; the
 # preference, off by default, runs the app's Stop action before quitting.
 #
@@ -94,4 +94,4 @@ grep -q '.help(Help.General.stopOnQuit)' Sources/K3smApp/GeneralPane.swift \
 	|| { echo "FAIL: the toggle has no catalog help tag"; exit 1; }
 echo "    ok"
 
-echo "B739: green"
+echo "quit-stops-k3sm: green"

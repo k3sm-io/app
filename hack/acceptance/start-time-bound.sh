@@ -2,7 +2,7 @@
 # Copyright The k3sm Authors.
 # SPDX-License-Identifier: Apache-2.0
 #
-# B571.sh -- the gate for the app's Start action under the CLI's own start
+# start-time-bound.sh -- the gate for the app's Start action under the CLI's own start
 # time bound and its still-cordoned exit.
 #
 #   1. the Start flow end to end against a fake `k3sm` placed first on PATH:
@@ -47,7 +47,7 @@ fi
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-# The fake CLI. Each `start` appends its argv to $K3SM_B571_CALLS; the first
+# The fake CLI. Each `start` appends its argv to $K3SM_START_TIME_BOUND_CALLS; the first
 # sleeps and exits still cordoned, every later one succeeds.
 mkdir -p "$tmp/bin"
 cat > "$tmp/bin/k3sm" <<'FAKE'
@@ -58,8 +58,8 @@ case "$*" in
 	exit 0
 	;;
 start\ *)
-	echo "$*" >> "$K3SM_B571_CALLS"
-	n=$(/usr/bin/wc -l < "$K3SM_B571_CALLS" | /usr/bin/tr -d ' ')
+	echo "$*" >> "$K3SM_START_TIME_BOUND_CALLS"
+	n=$(/usr/bin/wc -l < "$K3SM_START_TIME_BOUND_CALLS" | /usr/bin/tr -d ' ')
 	if [ "$n" = 1 ]; then
 		/bin/sleep 3
 		echo 'k3sm: started the node daemon and netd' >&2
@@ -77,11 +77,11 @@ chmod 755 "$tmp/bin/k3sm"
 export PATH="$tmp/bin:$PATH"
 # The app never searches PATH; the gate resolves the fake once and hands the
 # test its absolute path, as the app holds K3smCLI.path.
-K3SM_B571_FAKE_K3SM="$(command -v k3sm)"
-[ "$K3SM_B571_FAKE_K3SM" = "$tmp/bin/k3sm" ] || { echo "FAIL: the fake k3sm is not first on PATH"; exit 1; }
-export K3SM_B571_FAKE_K3SM
-export K3SM_B571_CALLS="$tmp/calls"
-export K3SM_B571_STATE="$tmp/state"
+K3SM_START_TIME_BOUND_FAKE_K3SM="$(command -v k3sm)"
+[ "$K3SM_START_TIME_BOUND_FAKE_K3SM" = "$tmp/bin/k3sm" ] || { echo "FAIL: the fake k3sm is not first on PATH"; exit 1; }
+export K3SM_START_TIME_BOUND_FAKE_K3SM
+export K3SM_START_TIME_BOUND_CALLS="$tmp/calls"
+export K3SM_START_TIME_BOUND_STATE="$tmp/state"
 
 echo "==> the Start flow against the fake k3sm"
 status=0
@@ -95,7 +95,7 @@ if [ "$status" != 0 ]; then
 fi
 test_results "$tmp/flow-events.jsonl" > "$tmp/flow-results.tsv" || exit 1
 suite_passed "$tmp/flow-results.tsv" "start against a fake CLI" \
-	|| { echo "FAIL: the Start flow did not run (is the suite still enabled by K3SM_B571_FAKE_K3SM?)"; exit 1; }
+	|| { echo "FAIL: the Start flow did not run (is the suite still enabled by K3SM_START_TIME_BOUND_FAKE_K3SM?)"; exit 1; }
 flow="Start reads the bound, waits past it, re-runs a cordoned start once, and reports"
 test_passed "$tmp/flow-results.tsv" "$flow" || { echo "FAIL: test \"$flow\" did not run and pass"; exit 1; }
 [ -s "$tmp/state" ] || { echo "FAIL: the Start flow wrote no state"; exit 1; }
@@ -118,7 +118,7 @@ echo "    ok (start invoked $calls times, first one past the printed bound)"
 echo "==> swift test"
 # The fake CLI belongs to the flow run above, whose stream already proved the
 # fake suite; the whole-suite run reads no fake, standalone or shared.
-unset K3SM_B571_FAKE_K3SM K3SM_B571_CALLS K3SM_B571_STATE
+unset K3SM_START_TIME_BOUND_FAKE_K3SM K3SM_START_TIME_BOUND_CALLS K3SM_START_TIME_BOUND_STATE
 # One run of the suite: the stream hack/ci.sh hands every gate, or a run
 # here when this gate runs on its own.
 app_test_results "$tmp" || exit 1
@@ -153,4 +153,4 @@ grep -qF 'runCLI(K3smCLI.startTimeBoundArguments)' Sources/K3smApp/AppModel.swif
 	|| { echo "FAIL: the window does not read the bound through the trust-checked runner"; exit 1; }
 echo "    ok"
 
-echo "B571: green"
+echo "start-time-bound: green"

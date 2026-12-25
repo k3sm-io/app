@@ -22,12 +22,12 @@ import Testing
 @Suite("the update row while a managed update rolls")
 struct RollingRowTests {
     static func rolling(phase: String?) throws -> StatusReport {
-        var wide = ["target": "v0.1.8", "node": "laptop", "node-phase": "Installing", "observed": "2026-10-15T10:00:00Z",
+        var wide = ["target": "v0.1.8", "node": "linden", "node-phase": "Installing", "observed": "2026-10-15T10:00:00Z",
                     "latest": "v0.1.8"]
         wide["phase"] = phase
         return try GoldenVariant.report("status_json_server-with-workers.json", replacing: "update", with: [
             "name": "update", "state": "rolling", "severity": "ok",
-            "detail": "updating the cluster to k3sm v0.1.8: Rolling, node laptop Installing", "wide": wide,
+            "detail": "updating the cluster to k3sm v0.1.8: Rolling, node linden Installing", "wide": wide,
         ])
     }
 
@@ -38,7 +38,7 @@ struct RollingRowTests {
         #expect(row.rowState == .rolling)
         #expect(row.rowState.tone == .healthy)
         #expect(!row.rowState.degradesVerdict)
-        #expect(StatusDisplay.rowDetail(row) == "updating the cluster to k3sm v0.1.8: Rolling, node laptop Installing")
+        #expect(StatusDisplay.rowDetail(row) == "updating the cluster to k3sm v0.1.8: Rolling, node linden Installing")
         #expect(UpdateOffer.rowRolling(in: report))
         #expect(UpdateOffer.decide(report: report, progress: UpdateProgress()) == .updating)
         // The row makes an idle app read the update status, to follow the roll.

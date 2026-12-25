@@ -20,8 +20,8 @@ import Testing
 
 /// The demo tour's closed step set, its refusals, its closed condition set
 /// and its ordering. Every test name but `demoTourFromBundle`,
-/// `releaseTourClosesInspectorBeforeFrame` and the two line formats starts
-/// with `demoTourSteps`, so `swift test --filter demoTourSteps` selects those;
+/// `releaseTourClosesInspectorBeforeFrame`, `demoTourRunnerPrintsReadyThenFrame`
+/// and the two line formats starts with `demoTourSteps`, so `swift test --filter demoTourSteps` selects those;
 /// `hack/ci.sh` runs the whole suite.
 @Suite("the scripted demo tour")
 struct DemoTourTests {

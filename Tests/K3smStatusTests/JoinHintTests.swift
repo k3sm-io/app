@@ -120,7 +120,7 @@ struct JoinHintTests {
         texts += FirstRunPath.allCases.map(\.detail)
         texts.append(JoinHints.prompt)
         texts.append(FirstRunFlow.finish(path: .join, outcome: .failed("x"), log: "").lines.joined(separator: "\n"))
-        if let command = FirstRunFlow.terminalCommand(path: .join, serverArgument: "studio.local", payload: nil) {
+        if let command = FirstRunFlow.terminalCommand(path: .join, serverArgument: "server.local", payload: nil) {
             texts += command.split(separator: "\n").map { "`\(Self.rootShellInstall(String($0)))`" }
         }
         for text in texts {

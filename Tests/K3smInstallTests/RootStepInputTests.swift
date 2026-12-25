@@ -54,17 +54,17 @@ struct AgentJoinTargetTests {
     }
 
     static let cases: [Case] = [
-        Case(name: "separate word", args: ["/Library/k3sm/k3sm", "agent", "--server", "studio.local", "--node-ip", "100.64.1.1"],
-             want: "studio.local", error: nil),
+        Case(name: "separate word", args: ["/Library/k3sm/k3sm", "agent", "--server", "server.local", "--node-ip", "100.64.1.1"],
+             want: "server.local", error: nil),
         Case(name: "single dash", args: ["/Library/k3sm/k3sm", "agent", "-server", "192.0.2.50"], want: "192.0.2.50", error: nil),
-        Case(name: "equals form", args: ["/Library/k3sm/k3sm", "agent", "--server=studio.local"], want: "studio.local", error: nil),
+        Case(name: "equals form", args: ["/Library/k3sm/k3sm", "agent", "--server=server.local"], want: "server.local", error: nil),
         Case(name: "bare IPv6", args: ["k3sm", "agent", "--server", "fd00::1"], want: "fd00::1", error: nil),
         Case(name: "first flag wins, as in the CLI", args: ["k3sm", "agent", "--server", "a.local", "--server", "b.local"],
              want: "a.local", error: nil),
         Case(name: "no server flag", args: ["k3sm", "agent"], want: nil, error: .noServerFlag),
         Case(name: "flag without a value", args: ["k3sm", "agent", "--server"], want: nil, error: .noServerFlag),
         Case(name: "hostile value", args: ["k3sm", "agent", "--server", "$(id)"], want: nil, error: .invalidServer(.invalidCharacter)),
-        Case(name: "a port is refused", args: ["k3sm", "agent", "--server", "studio.local:6443"], want: nil,
+        Case(name: "a port is refused", args: ["k3sm", "agent", "--server", "server.local:6443"], want: nil,
              error: .invalidServer(.unsupportedPort(6443))),
     ]
 
@@ -93,18 +93,18 @@ struct AgentJoinTargetTests {
     @Test("the status joinTarget wins and drops the port")
     func statusTarget() throws {
         #expect(try Self.resolved("192.0.2.10:9345") == .success("192.0.2.10"))
-        #expect(try Self.resolved("studio.local:9345", plist: ["k3sm", "agent", "--server", "other.local"]) == .success("studio.local"))
+        #expect(try Self.resolved("server.local:9345", plist: ["k3sm", "agent", "--server", "other.local"]) == .success("server.local"))
     }
 
     @Test("the plist is read only when the field is absent")
     func plistFallback() throws {
-        #expect(try Self.resolved(nil, plist: ["k3sm", "agent", "--server", "studio.local"]) == .success("studio.local"))
+        #expect(try Self.resolved(nil, plist: ["k3sm", "agent", "--server", "server.local"]) == .success("server.local"))
         #expect(try Self.resolved(nil) == .failure(.notAPlist))
         #expect(try Self.resolved(nil, plist: ["k3sm", "agent"]) == .failure(.noServerFlag))
     }
 
     @Test("a present but malformed joinTarget is refused, never replaced by the plist",
-          arguments: ["", "studio.local", "studio.local:", ":9345", "a:b:9345", "[fd00::1]:9345", "$(id):9345", "studio.local:93x"])
+          arguments: ["", "server.local", "server.local:", ":9345", "a:b:9345", "[fd00::1]:9345", "$(id):9345", "server.local:93x"])
     func malformedStatusTarget(_ text: String) throws {
         let plist = ["k3sm", "agent", "--server", "other.local"]
         #expect(try Self.resolved(text, plist: plist) == .failure(.invalidStatusTarget))

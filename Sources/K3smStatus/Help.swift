@@ -62,8 +62,11 @@ public enum Help {
     public enum Columns {
         public static let handle = HelpTag("Drag to resize the column; double-click to reset its width",
                                            control: "table header: column edge")
+        /// A column title in a table header, when the column has no tag of its own.
+        public static let sort = HelpTag("Sort the rows by this column; click again to reverse",
+                                         control: "table header: column title")
 
-        public static let all = [handle]
+        public static let all = [handle, sort]
     }
 
     // MARK: Console strip
@@ -92,12 +95,30 @@ public enum Help {
         /// The gear, which opens the Settings window.
         public static let settings = HelpTag("Open the Settings window (Command-Comma)",
                                              control: "console strip: gear button")
+        /// The appearance button while the app follows macOS: it moves to Light.
+        public static let appearanceToLight = HelpTag("Use the light appearance; click again for dark",
+                                                      control: "console strip: appearance button")
+        /// The appearance button while the app is light: it moves to Dark.
+        public static let appearanceToDark = HelpTag("Use the dark appearance; click again to follow macOS",
+                                                     control: "console strip: appearance button")
+        /// The appearance button while the app is dark: it moves to System.
+        public static let appearanceToSystem = HelpTag("Follow the macOS appearance; click again for light",
+                                                       control: "console strip: appearance button")
         /// The Developer mode badge, shown while the developer-mode marker counts.
         public static let developerMode = HelpTag("Who signed this app and its k3sm is not checked",
                                                   control: "console strip: developer mode badge", label: "Developer mode")
         /// The update button's tag when an update is offered with no tag to name.
         public static let updateAny = HelpTag("Update every node to the newest k3sm release",
                                               control: "alerts: update card button", label: "Update")
+
+        /// The appearance button's tag: what a click switches to from `current`.
+        public static func appearance(_ current: AppAppearance) -> HelpTag {
+            switch current {
+            case .system: appearanceToLight
+            case .light: appearanceToDark
+            case .dark: appearanceToSystem
+            }
+        }
 
         /// The details button's tag.
         public static func details(shown: Bool) -> HelpTag { shown ? hideDetails : showDetails }
@@ -150,7 +171,8 @@ public enum Help {
         }
 
         public static var all: [HelpTag] {
-            [showPanel, hidePanel, showDetails, hideDetails, tour, status, settings, developerMode, updateAny, updateThisMac] + ConsoleSection.allCases.map(tab)
+            [showPanel, hidePanel, showDetails, hideDetails, tour, status, settings,
+             appearanceToLight, appearanceToDark, appearanceToSystem, developerMode, updateAny, updateThisMac] + ConsoleSection.allCases.map(tab)
         }
     }
 
@@ -186,7 +208,19 @@ public enum Help {
         public static let stale = HelpTag("An earlier pause recorded the count but never scaled it to zero",
                                           control: "workloads: stale badge", label: "stale")
 
-        public static var all: [HelpTag] { [view, namespace, cores, memory, runsAs, eventAge, paused, stale] }
+        /// The pod list's phase filter.
+        public static let phaseFilter = HelpTag("Show only the pods in one phase",
+                                                control: "workloads: pod phase filter", label: "Pods")
+        /// The pod list's namespace filter.
+        public static let namespaceFilter = HelpTag("Show only the pods in one namespace",
+                                                    control: "workloads: pod namespace filter", label: "Namespace")
+        /// The pod list's node filter.
+        public static let nodeFilter = HelpTag("Show only the pods scheduled on one node",
+                                               control: "workloads: pod node filter", label: "Node")
+
+        public static var all: [HelpTag] {
+            [view, namespace, cores, memory, runsAs, eventAge, paused, stale, phaseFilter, namespaceFilter, nodeFilter]
+        }
     }
 
     // MARK: Nodes tab
@@ -208,6 +242,9 @@ public enum Help {
         /// The inspector's latest-release fact.
         public static let latestFact = HelpTag("Newest k3sm release found by the server's last update check",
                                                control: "node inspector: Latest fact")
+        /// The list's readiness filter.
+        public static let statusFilter = HelpTag("Show only ready nodes, or only the nodes not ready",
+                                                 control: "nodes: status filter", label: "Status")
         /// The Load column header.
         public static let load = HelpTag("CPU and memory used now, from metrics-server, of allocatable",
                                          control: "nodes: Load column", label: "Load")
@@ -263,7 +300,7 @@ public enum Help {
         }
 
         public static var all: [HelpTag] { [status, version, versionSummary, versionFact, latestFact, load, liveCPU, liveMemory, sparkline,
-                                    podUsage, update, restart, stop, updateNode, updateBehind] }
+                                    podUsage, update, restart, stop, updateNode, updateBehind, statusFilter] }
     }
 
     // MARK: Images tab
@@ -369,9 +406,9 @@ public enum Help {
 
     /// The Stats tab's charts, one tag each.
     public enum Stats {
-        public static let cpu = HelpTag("CPU used per node, from metrics-server, as a share of allocatable",
+        public static let cpu = HelpTag("Inspect CPU for the whole Mac and its running pods",
                                         control: "stats: CPU chart", label: StatsChart.cpu.title)
-        public static let memory = HelpTag("Memory used per node, from metrics-server, as a share of allocatable",
+        public static let memory = HelpTag("Inspect memory for the whole Mac and its running pods",
                                            control: "stats: memory chart", label: StatsChart.memory.title)
         public static let podsByPhase = HelpTag("How many pods are in each phase, from the last pod list",
                                                 control: "stats: pods by phase chart", label: StatsChart.podsByPhase.title)
@@ -656,6 +693,12 @@ public enum Help {
         /// The This Mac view's unified memory meter.
         public static let memoryMeter = HelpTag("Fill is memory used: the pods', from metrics-server, then macOS and apps",
                                                 control: "panel: Unified memory meter")
+
+        /// The whole of a node row's line, its name, role and readiness,
+        /// which the row shortens to fit.
+        public static func nodeLine(name: String, role: String, ready: String) -> String {
+            [name, role, ready].joined(separator: " · ")
+        }
 
         /// The panel's view switch segment.
         public static func mode(_ mode: PanelMode) -> HelpTag {

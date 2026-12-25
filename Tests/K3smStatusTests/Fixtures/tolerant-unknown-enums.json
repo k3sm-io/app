@@ -41,7 +41,7 @@
       "zone": "lab"
     }
   ],
-  "joinTarget": "studio.local:9345",
+  "joinTarget": "server.local:9345",
   "futureField": {
     "nested": ["anything"]
   },

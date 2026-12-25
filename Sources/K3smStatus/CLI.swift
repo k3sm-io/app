@@ -369,9 +369,10 @@ public enum PollSchedule {
     public static let listDeadline: Duration = .seconds(10)
     /// The deadline for the full report (`k3sm status -o json`). The full
     /// report reads the API server and every daemon, so on a loaded Mac it
-    /// can take several seconds; killed at `killDeadline`, sized for the
-    /// local daemons probe, a slow but healthy report read as a status that
-    /// could not be read. It stays under `consoleReportInterval`, and reads
+    /// can take several seconds. `killDeadline` (4 s) is sized for the local
+    /// daemons probe and would kill a slow but healthy report, which would
+    /// then read as a status that could not be read, so the report has this
+    /// longer deadline. It stays under `consoleReportInterval`, and reads
     /// are serial, so a slow report delays the next read without stacking.
     public static let reportDeadline: Duration = .seconds(15)
     /// The wait before the full report is read again after a read failed,

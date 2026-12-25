@@ -2,7 +2,7 @@
 # Copyright The k3sm Authors.
 # SPDX-License-Identifier: Apache-2.0
 #
-# B563.sh -- the gate for the app's use of the CLI's purge --user, the status
+# purge-user.sh -- the gate for the app's use of the CLI's purge --user, the status
 # workers list and the status join target.
 #
 # swift test must pass, and the suites and tests this build owns must have run
@@ -86,4 +86,4 @@ for f in status_json_server-with-workers.json status_json_agent-join-target.json
 	echo "    matches the CLI golden: $f"
 done
 
-echo "B563: green"
+echo "purge-user: green"

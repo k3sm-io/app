@@ -63,11 +63,11 @@ struct StatsSection: View {
         switch chart {
         case .cpu:
             StatsTile(chart: chart) {
-                StatsUsageChart(state: StatsDisplay.cpu(history, metrics: workloads.metrics, nodes: workloads.nodes))
+                StatsUsageChart(workloads: workloads, chart: chart, state: StatsDisplay.cpu(history, metrics: workloads.metrics, nodes: workloads.nodes))
             }
         case .memory:
             StatsTile(chart: chart) {
-                StatsUsageChart(state: StatsDisplay.memory(history, metrics: workloads.metrics, nodes: workloads.nodes))
+                StatsUsageChart(workloads: workloads, chart: chart, state: StatsDisplay.memory(history, metrics: workloads.metrics, nodes: workloads.nodes))
             }
         case .podsByPhase:
             let state = StatsDisplay.pods(pods, StatsSeries.podsByPhase)
@@ -151,7 +151,7 @@ struct StatsTile<Content: View>: View {
         .background(RoundedRectangle(cornerRadius: 14).fill(Palette.statsCard))
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Palette.statsLine))
         .environment(\.statsSymbol, label.symbolName)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: chart == .cpu || chart == .memory ? .contain : .combine)
         .help(Help.Stats.tag(for: chart))
     }
 }
@@ -184,16 +184,30 @@ struct StatsCaption: View {
     }
 }
 
-/// Axis marks in the panel's colours: faint grid lines, dim labels.
+/// Leave room for rotated glyphs inside the axis layout, even at the minimum card width.
+private struct StatsTimeAxis: ViewModifier {
+    func body(content: Content) -> some View {
+        content.chartXAxis {
+            AxisMarks(values: .automatic(desiredCount: 4)) { value in
+                AxisGridLine().foregroundStyle(Palette.statsLine)
+                if let time = value.as(Date.self) {
+                    AxisValueLabel(collisionResolution: .greedy) {
+                        Text(time, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).second(.twoDigits))
+                            .font(.caption2).monospacedDigit().fixedSize()
+                            .foregroundStyle(Palette.statsMuted)
+                            .rotationEffect(.degrees(-35))
+                            .frame(width: 48, height: 42)
+                    }
+                }
+            }
+        }
+    }
+}
+
 private struct StatsAxes: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .chartXAxis {
-                AxisMarks { _ in
-                    AxisGridLine().foregroundStyle(Palette.statsLine)
-                    AxisValueLabel().foregroundStyle(Palette.statsMuted)
-                }
-            }
+            .modifier(StatsTimeAxis())
             .chartYAxis {
                 AxisMarks { _ in
                     AxisGridLine().foregroundStyle(Palette.statsLine)
@@ -231,33 +245,79 @@ private func seriesColors(_ count: Int) -> [Color] {
     (0..<max(1, count)).map { Palette.statsSeries[$0 % Palette.statsSeries.count] }
 }
 
-/// StatsUsageChart is a node's CPU or memory share over the last hour, one
-/// line per node, with each node's latest share under it.
+/// Node colour identifies the Mac. Stroke style distinguishes the two overlapping scopes.
 struct StatsUsageChart: View {
+    @ObservedObject var workloads: WorkloadsModel
+    let chart: StatsChart
     let state: StatsChartState<[StatsNodeSeries]>
 
     var body: some View {
         switch state {
         case .empty(let why): StatsEmptyLine(text: why)
         case .ready(let series):
-            let names = series.map(\.node)
-            let top = max(100, series.flatMap { $0.points.map(\.percent) }.max() ?? 0)
-            VStack(alignment: .leading, spacing: 6) {
-                Chart {
-                    ForEach(series, id: \.node) { line in
-                        ForEach(line.points, id: \.at) { point in
-                            LineMark(x: .value("Time", point.at), y: .value("Percent", point.percent))
-                                .foregroundStyle(by: .value("Node", line.node))
-                                .interpolationMethod(.monotone)
-                        }
+            Button { workloads.inspectedUsage = chart } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    plot(series)
+                    StatsCaption(text: StatsDisplay.latestLine(series))
+                    if let time = workloads.metrics.sampledAt, workloads.metrics.lastError != nil {
+                        StatsCaption(text: "Last known · \(MetricsDisplay.age(since: time))")
+                    } else if chart == .memory, series.count == 1, let line = series.first {
+                        StatsCaption(text: StatsDisplay.pressureLine(line))
                     }
                 }
-                .chartYScale(domain: 0...top)
-                .chartForegroundStyleScale(domain: names, range: seriesColors(names.count))
-                .chartLegend(names.count > 1 ? .visible : .hidden)
-                .modifier(StatsAxes())
-                .frame(height: StatsSection.plotHeight)
-                StatsCaption(text: StatsDisplay.latestLine(series))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(chart.title), \(StatsDisplay.latestLine(series)). Show breakdown")
+            .help(Help.Stats.tag(for: chart))
+            .popover(isPresented: Binding(get: { workloads.inspectedUsage == chart },
+                                          set: { if !$0 { workloads.inspectedUsage = nil } })) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(verbatim: chart.title).font(.headline)
+                        Text("The solid line includes running pods. The dashed line shows those pods alone. Gaps indicate missing measurements.")
+                        ForEach(series, id: \.node) { line in
+                            Divider()
+                            Text(verbatim: StatsDisplay.details(line, chart: chart)).monospacedDigit()
+                        }
+                        if let time = workloads.metrics.sampledAt {
+                            Text("Sampled \(time, style: .time)").foregroundStyle(.secondary)
+                        }
+                    }.padding(16)
+                }.frame(width: 360, height: 280)
+            }
+        }
+    }
+
+    private func plot(_ series: [StatsNodeSeries]) -> some View {
+        let names = series.map(\.node)
+        let top = max(100, series.flatMap { $0.points + $0.podSegments.flatMap { $0 } }.map(\.percent).max() ?? 0)
+        return Chart {
+            ForEach(series, id: \.node) { line in
+                trace(line.points, node: line.node, scope: "Mac", dashed: false)
+                ForEach(line.podSegments.indices, id: \.self) { index in
+                    trace(line.podSegments[index], node: line.node, scope: "Pods \(index)", dashed: true)
+                }
+            }
+        }
+        .chartYScale(domain: 0...top, range: .plotDimension(startPadding: 4, endPadding: 4))
+        .chartForegroundStyleScale(domain: names, range: seriesColors(names.count))
+        .chartLegend(names.count > 1 ? .visible : .hidden)
+        .modifier(StatsAxes())
+        .frame(height: StatsSection.plotHeight)
+    }
+
+    @ChartContentBuilder
+    private func trace(_ points: [StatsUsagePoint], node: String, scope: String, dashed: Bool) -> some ChartContent {
+        ForEach(points, id: \.at) { point in
+            LineMark(x: .value("Time", point.at), y: .value("Percent", point.percent),
+                     series: .value("Scope", "\(node) \(scope)"))
+                .foregroundStyle(by: .value("Node", node))
+                .lineStyle(StrokeStyle(lineWidth: 2, dash: dashed ? [5, 3] : []))
+            if points.count == 1 {
+                PointMark(x: .value("Time", point.at), y: .value("Percent", point.percent))
+                    .foregroundStyle(by: .value("Node", node))
+                    .symbol(dashed ? .square : .circle)
             }
         }
     }
@@ -399,12 +459,7 @@ struct StatsUpdateChart: View {
                 }
                 .chartForegroundStyleScale(domain: states, range: seriesColors(states.count))
                 .chartYAxis(.hidden)
-                .chartXAxis {
-                    AxisMarks { _ in
-                        AxisGridLine().foregroundStyle(Palette.statsLine)
-                        AxisValueLabel().foregroundStyle(Palette.statsMuted)
-                    }
-                }
+                .modifier(StatsTimeAxis())
                 .frame(height: StatsSection.plotHeight)
                 StatsCaption(text: "now: \(spans.last?.state ?? "")")
             }

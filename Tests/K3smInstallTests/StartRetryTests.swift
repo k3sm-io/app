@@ -427,11 +427,11 @@ struct StartRetryTests {
 }
 
 /// The Start acceptance leg: the Start flow end to end against a fake `k3sm`
-/// that the gate script writes and names in K3SM_B571_FAKE_K3SM. The fake
+/// that the gate script writes and names in K3SM_START_TIME_BOUND_FAKE_K3SM. The fake
 /// stands in for what the root step runs after its checks (the start argv,
 /// exactly), so this runs as the user; the gate asserts the state file this
 /// writes and the fake's own record of its calls.
-@Suite("start against a fake CLI", .enabled(if: ProcessInfo.processInfo.environment["K3SM_B571_FAKE_K3SM"] != nil))
+@Suite("start against a fake CLI", .enabled(if: ProcessInfo.processInfo.environment["K3SM_START_TIME_BOUND_FAKE_K3SM"] != nil))
 struct StartFakeCLITests {
     /// Runs the fake with `arguments`, as the app would run the CLI: absolute
     /// path, its own environment, no shell.
@@ -442,7 +442,7 @@ struct StartFakeCLITests {
                 p.executableURL = URL(fileURLWithPath: path)
                 p.arguments = arguments
                 p.environment = K3smCLI.environment(home: NSHomeDirectory(), user: NSUserName())
-                    .merging(["K3SM_B571_CALLS": ProcessInfo.processInfo.environment["K3SM_B571_CALLS"] ?? "/dev/null"]) { $1 }
+                    .merging(["K3SM_START_TIME_BOUND_CALLS": ProcessInfo.processInfo.environment["K3SM_START_TIME_BOUND_CALLS"] ?? "/dev/null"]) { $1 }
                 let out = Pipe(), err = Pipe()
                 p.standardOutput = out
                 p.standardError = err
@@ -481,8 +481,8 @@ struct StartFakeCLITests {
     @Test("Start reads the bound, waits past it, re-runs a cordoned start once, and reports")
     func startFlow() async throws {
         let env = ProcessInfo.processInfo.environment
-        let fake = try #require(env["K3SM_B571_FAKE_K3SM"])
-        let statePath = try #require(env["K3SM_B571_STATE"])
+        let fake = try #require(env["K3SM_START_TIME_BOUND_FAKE_K3SM"])
+        let statePath = try #require(env["K3SM_START_TIME_BOUND_STATE"])
         let progress = Progress()
         let bound = Mutex<StartTimeBound.Reading?>(nil)
         let driver = LifecycleDriver(

@@ -53,6 +53,10 @@ final class WorkloadsModel: ObservableObject {
         from: UserDefaults.standard.object(forKey: ConsoleTabs.queryKey(.workloads))) {
         didSet { UserDefaults.standard.set(query, forKey: ConsoleTabs.queryKey(.workloads)) }
     }
+    @Published var podPhase: PodPhaseFilter = .active
+    @Published var podNamespace: String?
+    @Published var podNode: String?
+
     /// This Mac's node name, from the last status report; the rows tag it.
     @Published var ownNode: String?
     /// The inspector's detail tab: Events or Manifest (the log is the log pane's).
@@ -82,6 +86,7 @@ final class WorkloadsModel: ObservableObject {
     /// samples, the restarts between pod-list reads and the update row's
     /// states, fed by the reads above and kept in memory only.
     @Published private(set) var stats = StatsHistory()
+    @Published var inspectedUsage: StatsChart?
     /// The Summarize Logs action's runner, whose panel the inspector shows.
     let summaries: LogSummaryModel
     /// Called after each node-list read, for the Images tab's selection.
@@ -139,7 +144,8 @@ final class WorkloadsModel: ObservableObject {
         LocalActions.summarize = { [weak summaries] in summaries?.summarize($0) }
         metricsPoller = MetricsPoller(environment: environment) { [weak self] reading, at in
             self?.metrics.apply(reading, at: at)
-            self?.stats.record(reading, at: at)
+            let list = self?.workloads
+            self?.stats.record(reading, at: at, pods: list?.currentNamespaceOnly == false ? list?.pods : nil)
         }
     }
 
@@ -250,7 +256,10 @@ final class WorkloadsModel: ObservableObject {
 
     /// The pods the search leaves visible, by `WorkloadsDisplay.visible`.
     func visible(_ pods: [Pod]) -> [Pod] {
-        WorkloadsDisplay.visible(pods, query: query, ownNode: ownNode)
+        WorkloadsDisplay.visible(pods, query: query, ownNode: ownNode).filter { pod in
+            podPhase.matches(pod.phase) && (podNamespace == nil || pod.namespace == podNamespace)
+                && (podNode == nil || pod.nodeName == podNode)
+        }
     }
 
     /// The row's node column, by `WorkloadsDisplay.nodeLabel`.

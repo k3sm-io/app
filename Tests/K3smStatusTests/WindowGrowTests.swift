@@ -287,14 +287,14 @@ struct WindowGrowTests {
         }
         // The nine tabs decide the tab column, so each point the buttons
         // take is a point the window's natural width gains, up to the ceiling.
-        #expect(TabStripLayout.windowButtonsFallback == 78)
+        #expect(TabStripLayout.windowButtonsFallback == 80)
         #expect(TabStripLayout.windowButtonsCeiling == 200)
         let fallback = width(TabStripLayout.windowButtonsFallback)
         let wider = width(120)
         let widest = width(TabStripLayout.windowButtonsCeiling)
         #expect(fallback < wider)
         #expect(wider < widest)
-        #expect(wider - fallback == 120 - 78)
+        #expect(wider - fallback == 120 - 80)
         #expect(widest - wider == 200 - 120)
         // Past the ceiling, unmeasured, not positive or not a number: the fallback.
         for edge in [201, nil, 0, .nan] as [Double?] {

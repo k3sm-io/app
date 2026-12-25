@@ -24,6 +24,9 @@ public struct StatsNodePoint: Equatable, Sendable {
     public let cores: Double?
     public let memoryBytes: Int64?
 
+    var podCores: Double?
+    var podBytes: Int64?
+
     public init(at: Date, cores: Double?, memoryBytes: Int64?) {
         self.at = at
         self.cores = cores
@@ -91,11 +94,21 @@ public struct StatsHistory: Equatable, Sendable {
     /// Records one metrics poll: a sample appends each node's point and
     /// trims every ring; an absent API clears the rings (the charts then say
     /// why); a failed poll changes nothing.
-    public mutating func record(_ reading: MetricsReading, at time: Date) {
+    public mutating func record(_ reading: MetricsReading, at time: Date, pods: [Pod]? = nil) {
         switch reading {
         case .sampled(let sample):
+            // Bind usage at poll time so a later scheduling change cannot move history.
+            let running = Dictionary(grouping: (pods ?? []).filter { $0.phase == "Running" }, by: \.nodeName)
             for (name, usage) in sample.nodes {
-                nodes[name, default: []].append(StatsNodePoint(at: time, cores: usage.cores, memoryBytes: usage.memoryBytes))
+                var point = StatsNodePoint(at: time, cores: usage.cores, memoryBytes: usage.memoryBytes)
+                if let podUsage = sample.pods, let expected = running[name] {
+                    let measured = expected.compactMap { podUsage[$0.key] }
+                    if measured.count == expected.count {
+                        if measured.allSatisfy(\.completeCPU) { point.podCores = measured.reduce(0) { $0 + $1.cores } }
+                        if measured.allSatisfy(\.completeMemory) { point.podBytes = Quantity.sum(measured.map(\.memoryBytes)) }
+                    }
+                }
+                nodes[name, default: []].append(point)
             }
             for name in Array(nodes.keys) {
                 let kept = Self.trimmed(nodes[name] ?? [], now: time, capacity: Self.capacity) { $0.at }
@@ -171,9 +184,16 @@ public struct StatsNodeSeries: Equatable, Sendable {
     public let node: String
     public let points: [StatsUsagePoint]
 
+    public internal(set) var podSegments: [[StatsUsagePoint]] = []
+    public internal(set) var latestPods: Double?
+    public internal(set) var latestHost: Double?
+    public internal(set) var pressure: String?
+    public internal(set) var allocatable: Double = 0
+
     public init(node: String, points: [StatsUsagePoint]) {
         self.node = node
         self.points = points
+        latestHost = points.last?.percent
     }
 }
 
@@ -280,25 +300,43 @@ public enum StatsSeries {
     public static func cpu(_ history: StatsHistory, nodes: [ClusterNode]?) -> [StatsNodeSeries] {
         usage(history, nodes: nodes) { node in
             node.allocatableMilliCPU.map { Double($0) / 1000 }
-        } used: { $0.cores }
+        } used: { $0.cores } pods: { $0.podCores }
     }
 
     /// Each node's memory used, as a percentage of its allocatable bytes.
     public static func memory(_ history: StatsHistory, nodes: [ClusterNode]?) -> [StatsNodeSeries] {
         usage(history, nodes: nodes) { node in
             node.allocatableMemoryBytes.map(Double.init)
-        } used: { $0.memoryBytes.map(Double.init) }
+        } used: { $0.memoryBytes.map(Double.init) } pods: { $0.podBytes.map(Double.init) }
     }
 
     private static func usage(_ history: StatsHistory, nodes: [ClusterNode]?,
-                              allocatable: (ClusterNode) -> Double?, used: (StatsNodePoint) -> Double?) -> [StatsNodeSeries] {
+                              allocatable: (ClusterNode) -> Double?, used: (StatsNodePoint) -> Double?,
+                              pods: (StatsNodePoint) -> Double?) -> [StatsNodeSeries] {
         guard let nodes else { return [] }
         return history.nodes.keys.sorted().compactMap { name in
             guard let node = nodes.first(where: { $0.name == name }), let total = allocatable(node) else { return nil }
-            let points = (history.nodes[name] ?? []).compactMap { point in
+            let samples = history.nodes[name] ?? []
+            let points = samples.compactMap { point in
                 used(point).flatMap { percent($0, of: total) }.map { StatsUsagePoint(at: point.at, percent: $0) }
             }
-            return points.isEmpty ? nil : StatsNodeSeries(node: NodeNameMask.shown(name), points: points)
+            guard !points.isEmpty else { return nil }
+            var line = StatsNodeSeries(node: NodeNameMask.shown(name), points: points)
+            line.allocatable = total
+            line.pressure = node.conditions.first { $0.type == "MemoryPressure" }?.status
+            line.latestHost = samples.last.flatMap(used).flatMap { percent($0, of: total) }
+            var segment: [StatsUsagePoint] = []
+            for sample in samples {
+                line.latestPods = pods(sample).flatMap { percent($0, of: total) }
+                if let value = line.latestPods {
+                    segment.append(StatsUsagePoint(at: sample.at, percent: value))
+                } else if !segment.isEmpty {
+                    line.podSegments.append(segment)
+                    segment = []
+                }
+            }
+            if !segment.isEmpty { line.podSegments.append(segment) }
+            return line
         }
     }
 

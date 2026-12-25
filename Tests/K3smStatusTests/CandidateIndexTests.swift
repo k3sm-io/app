@@ -192,7 +192,7 @@ struct CandidateIndexTests {
     }
 
     /// An accepted candidate is stated and not offered: nothing is notified or
-    /// downloaded, since the app has no way to fetch one yet.
+    /// downloaded, since the app offers only final releases.
     @Test func aVerifiedCandidateIsStatedAndNotOffered() {
         let line = Self.state(own: "v0.2.0", .verified(Self.latest(Self.requested)))
         #expect(line == .candidateVerified("0.3.0-rc.2"))

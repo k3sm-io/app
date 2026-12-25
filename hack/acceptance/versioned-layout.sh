@@ -2,7 +2,7 @@
 # Copyright The k3sm Authors.
 # SPDX-License-Identifier: Apache-2.0
 #
-# B1005.sh -- the gate for the versioned /Library/k3sm/k3sm layout. The root
+# versioned-layout.sh -- the gate for the versioned /Library/k3sm/k3sm layout. The root
 # step's preamble and the app's own check on the installed CLI accept the
 # flat root-owned binary, or exactly the chain k3sm -> current/k3sm,
 # current -> versions/<version>, and refuse everything else.
@@ -71,4 +71,4 @@ for name in \
 	echo "    passed: $name"
 done
 
-echo "B1005: green"
+echo "versioned-layout: green"

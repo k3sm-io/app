@@ -117,8 +117,8 @@ struct ImageStoreScriptTests {
     func pullOnAgent() async {
         let runner = Runner([PrivilegedRun(outcome: .succeeded, errorOutput: "k3sm image pull: warning: the copy was not written\n",
                                            output: "pulled docker.io/library/nginx:1.27\n")])
-        let result = await Self.driver(runner).pull("docker.io/library/nginx:1.27", scope: ImageStoreScope(node: "laptop", role: .agent))
-        #expect(result == .ran(.succeeded, "Pulled docker.io/library/nginx:1.27 on node laptop. "
+        let result = await Self.driver(runner).pull("docker.io/library/nginx:1.27", scope: ImageStoreScope(node: "linden", role: .agent))
+        #expect(result == .ran(.succeeded, "Pulled docker.io/library/nginx:1.27 on node linden. "
                                + "The copy into the cluster registry was skipped: it needs the server, whose own credential writes it."))
     }
 
@@ -186,7 +186,7 @@ struct ImageStoreScriptTests {
         }
     }
 
-    static let here = ImageStoreScope(node: "studio")
+    static let here = ImageStoreScope(node: "summit")
 
     static func image(_ nodes: [String], tags: [String: [String]]) -> NodeImage {
         var items: [String] = []
@@ -267,7 +267,7 @@ struct ImageStoreScriptTests {
         let asked = Asked()
         let result = await Self.driver(runner, asked: asked).pull("  docker.io/library/nginx:1.27 ", scope: Self.here)
         #expect(asked.titles == ["Mirror docker.io/library/nginx:1.27?"])
-        #expect(asked.messages == ["k3sm pulls docker.io/library/nginx:1.27 into the image cache of node studio, this Mac, "
+        #expect(asked.messages == ["k3sm pulls docker.io/library/nginx:1.27 into the image cache of node summit, this Mac, "
                                    + "then copies it into the cluster registry, which nodes pull from when its own registry cannot be reached. "
                                    + "The copy uses the server's own administrator credential, not your kubeconfig, so on an agent it is skipped. "
                                    + "The image daemon, running as root, contacts docker.io, with no credential."])
@@ -275,7 +275,7 @@ struct ImageStoreScriptTests {
         let declined = Runner([])
         #expect(await Self.driver(declined, answer: false).pull("nginx:1.27", scope: Self.here) == .declined)
         #expect(declined.scripts.isEmpty)
-        #expect(result == .ran(.succeeded, "Pulled docker.io/library/nginx:1.27 on node studio and copied it into the cluster registry "
+        #expect(result == .ran(.succeeded, "Pulled docker.io/library/nginx:1.27 on node summit and copied it into the cluster registry "
                                + "as registry-k3sm:6450/docker.io/library/nginx:1.27."))
         for hostile in hostileStrings + ["--force", "nginx:1; id"] where ImageRef(hostile.trimmingCharacters(in: .whitespaces)) == nil {
             let refused = Runner([])
@@ -300,7 +300,7 @@ struct ImageStoreScriptTests {
         let cut = Runner([PrivilegedRun(outcome: .succeeded, output: dry, outputTruncated: true)])
         #expect(await Self.driver(cut).previewPrune(scope: Self.here) == .refused(ImageStoreText.previewTruncated))
         let cutForce = Runner([PrivilegedRun(outcome: .succeeded, output: "deleted sha256:" + Self.hex, outputTruncated: true)])
-        #expect(await Self.driver(cutForce).prune(scope: Self.here) == .ran(.succeeded, ImageStoreText.prunedTruncated(node: "studio")))
+        #expect(await Self.driver(cutForce).prune(scope: Self.here) == .ran(.succeeded, ImageStoreText.prunedTruncated(node: "summit")))
 
         let malformed = Runner([PrivilegedRun(outcome: .succeeded, output: "deleted sha256:" + Self.hex)])
         #expect(await Self.driver(malformed).previewPrune(scope: Self.here) == .refused(ImageStoreText.previewUnreadable(.malformed(line: 1))))
@@ -312,7 +312,7 @@ struct ImageStoreScriptTests {
 
         let forced = Runner([PrivilegedRun(outcome: .succeeded, output: "registry registry-k3sm:6450:\r  skipped: this node runs no registry\rnode cache:\r"
                                                               + "  deleted sha256:\(Self.hex)\r  deleted 1 blob(s), 1.0 KiB")])
-        #expect(await Self.driver(forced).prune(scope: Self.here) == .ran(.succeeded, "Deleted 1 blob, 1.0 KiB, on node studio."))
+        #expect(await Self.driver(forced).prune(scope: Self.here) == .ran(.succeeded, "Deleted 1 blob, 1.0 KiB, on node summit."))
         #expect(forced.scripts == [LifecycleScriptBuilder.renderImage(.prune, teamID: Self.team)])
 
         let nowhere = Runner([])
@@ -330,8 +330,8 @@ struct ImageStoreScriptTests {
             #expect(!LifecycleScriptBuilder.render(verb, teamID: Self.team).capturesOutput, "\(verb.rawValue) captures its output")
         }
         #expect(!LifecycleScriptBuilder.renderUpdateApply(teamID: Self.team, options: .defaults, release: ReleaseTag("v0.1.8")!).capturesOutput)
-        let studio = try ServerAddress(parsing: "studio.local")
-        for action: CopyOutAction in [.startServer, .join(studio), .update(.server), .update(.agent(joinServer: studio)), .repair,
+        let summit = try ServerAddress(parsing: "server.local")
+        for action: CopyOutAction in [.startServer, .join(summit), .update(.server), .update(.agent(joinServer: summit)), .repair,
                                       .uninstall(purge: false), .uninstall(purge: true)] {
             let plan = try CopyOutPlan(bundlePath: "/Applications/k3sm.app", payloadVersion: SemanticVersion("0.2.0")!,
                                        teamID: Self.team, user: ConsoleUser("alice")!, action: action)
@@ -360,7 +360,7 @@ struct ImageStoreScriptTests {
     func classify() {
         let verb = LifecycleScriptBuilder.ImageVerb.prune
         func text(_ run: PrivilegedRun) -> String {
-            guard case .ran(_, let t) = ImageStoreDriver.classify(run, verb: verb, node: "studio") else { return "" }
+            guard case .ran(_, let t) = ImageStoreDriver.classify(run, verb: verb, node: "summit") else { return "" }
             return t
         }
         #expect(text(PrivilegedRun(outcome: .cancelled)) == "Cancelled. Nothing was changed.")

@@ -2,7 +2,7 @@
 # Copyright The k3sm Authors.
 # SPDX-License-Identifier: Apache-2.0
 #
-# B565.sh -- the gate for the LAN record markers and the daemons probe's
+# lan-record-markers.sh -- the gate for the LAN record markers and the daemons probe's
 # network object.
 #
 #   1. swift test, and the suites and tests this build owns must have run and
@@ -16,8 +16,8 @@
 #   2. the new k3sm goldens are vendored byte for byte
 #   3. the poller's result reaches the model through one call, and the model
 #      chooses its source through LANSource
-#   4. the B553 rules still stand: the closed verb set and the confirmation
-#      tests are asserted by B553.sh, which this gate runs
+#   4. the allow-lan-connections rules still stand: the closed verb set and the confirmation
+#      tests are asserted by allow-lan-connections.sh, which this gate runs
 #
 # K3SM_DIR names the k3sm checkout whose pkg/status and testdata the fields
 # and fixtures are checked against (default: the sibling ../k3sm). The gate
@@ -113,8 +113,8 @@ grep -q 'LANSource.choose(' Sources/K3smApp/AppModel.swift \
 	|| { echo "FAIL: the model does not choose its LAN source through LANSource"; exit 1; }
 echo "    ok"
 
-echo "==> B553 still holds"
-bash hack/acceptance/B553.sh > "$tmp/b553.log" 2>&1 || { tail -n 30 "$tmp/b553.log"; echo "FAIL: B553.sh"; exit 1; }
+echo "==> allow-lan-connections still holds"
+bash hack/acceptance/allow-lan-connections.sh > "$tmp/allow-lan-connections.log" 2>&1 || { tail -n 30 "$tmp/allow-lan-connections.log"; echo "FAIL: allow-lan-connections.sh"; exit 1; }
 echo "    ok"
 
-echo "B565: green"
+echo "lan-record-markers: green"

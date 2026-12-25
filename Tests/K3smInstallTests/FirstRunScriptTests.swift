@@ -26,7 +26,7 @@ struct FirstRunScriptTests {
 
     @Test("the progress markers are the lines the copy-out script writes, in order")
     func progressMarkersMatchTheScript() throws {
-        let address = try ServerAddress(parsing: "studio.local")
+        let address = try ServerAddress(parsing: "server.local")
         for action in [CopyOutAction.startServer, .join(address)] {
             let plan = try CopyOutPlan(bundlePath: "/Applications/k3sm.app", payloadVersion: Self.version,
                                        teamID: Self.team, user: Self.user, action: action)
@@ -48,7 +48,7 @@ struct FirstRunScriptTests {
 
     @Test("a developer build's join command passes the flags the root step's join passes")
     func developerJoinCommandMatchesTheJoinArgv() throws {
-        let address = try ServerAddress(parsing: "studio.local")
+        let address = try ServerAddress(parsing: "server.local")
         let plan = try CopyOutPlan(bundlePath: "/Applications/k3sm.app", payloadVersion: Self.version,
                                    teamID: Self.team, user: Self.user, action: .join(address))
         let flags = RootScriptBuilder.arguments(for: plan).compactMap { arg -> String? in
@@ -63,7 +63,7 @@ struct FirstRunScriptTests {
         #expect(command.contains("' sh ./k3sm \(address.argument);"))
         // A pasted command's address is the one ServerAddress takes.
         let token = "K10" + String(repeating: "0a", count: 32) + "::fixture:" + String(repeating: "e", count: 32)
-        let paste = try JoinCommandParser.parse("sudo k3sm install --agent --server https://studio.local:9345/ --token \(token)").get()
-        #expect(try ServerAddress(parsing: paste.server) == ServerAddress(parsing: "studio.local"))
+        let paste = try JoinCommandParser.parse("sudo k3sm install --agent --server https://server.local:9345/ --token \(token)").get()
+        #expect(try ServerAddress(parsing: paste.server) == ServerAddress(parsing: "server.local"))
     }
 }

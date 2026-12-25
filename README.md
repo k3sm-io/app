@@ -1,3 +1,23 @@
+<!-- readme-header:start -->
+<p align="center">
+  <img src="./brand/readme/hero.svg" width="100%" alt="k3sm app: k3sm.app for macOS. Menu bar &amp; console."/>
+</p>
+
+<p align="center">
+  <a href="#two-ways-to-install-k3sm"><img src="./brand/readme/nav-install-channels.svg" alt="Install Channels"/></a>&nbsp;
+  <a href="docs/BRAND.md"><img src="./brand/readme/nav-brand-guide.svg" alt="Brand Guide"/></a>&nbsp;
+  <a href="https://k3sm.io"><img src="./brand/readme/nav-k3sm-io.svg" alt="k3sm.io"/></a>&nbsp;
+  <a href="https://github.com/k3sm-io/k3sm"><img src="./brand/readme/nav-k3sm-core.svg" alt="k3sm Core"/></a>
+</p>
+
+<p align="center">
+  <a href="#two-ways-to-install-k3sm"><img src="./brand/readme/card-two-channels-one-cluster.svg" width="48.8%" alt="Two Channels, One Cluster"/></a>&nbsp;
+  <a href="docs/BRAND.md"><img src="./brand/readme/card-k3sm-brand-motion-spec.svg" width="48.8%" alt="k3sm Brand &amp; Motion Spec"/></a>
+</p>
+
+---
+<!-- readme-header:end -->
+
 # k3sm app
 
 `k3sm.app` is the desktop front end for [k3sm](https://k3sm.io). It lives in
@@ -14,7 +34,7 @@ and is free to use.
 | channel | for | what you get |
 |---|---|---|
 | curl | headless Macs, scripted installs, SSH sessions | `curl -fsSL https://k3sm.io/install.sh \| sh` fetches a release tarball of Developer ID signed and notarized programs and runs `k3sm install` |
-| app | desktop users | a notarized disk image holding `k3sm.app`, dragged to `/Applications`; Developer ID signed, downloaded from the GitHub release page; it does not update itself, so a new version is a new disk image |
+| app | desktop users | a notarized disk image holding `k3sm.app`, dragged to `/Applications`; Developer ID signed, downloaded from the GitHub release page; it checks the signed release index on GitHub for a newer version and tells you, but does not update itself, so a new version is a new disk image |
 
 Both channels carry the same k3sm build at the same version and end in the
 same installed layout: `/Library/k3sm`, the `io.k3sm.*` LaunchDaemons and the
@@ -164,7 +184,7 @@ login** in the app's Settings turns it off or on again (see
   apps use. Without a usage sample a tile shows no figure and the charts say
   so; use is never shown as zero for want of a sample. When
   every node runs the same k3sm release, both views name it once ("k3sm
-  0.1.7"); otherwise each node shows its own version and the panel says
+  `<release>`"); otherwise each node shows its own version and the panel says
   "versions differ", or "versions: some unknown" when a node's version cannot
   be read. The app remembers the choice; a single-node cluster always shows
   This Mac. The panel scrolls in a short window. While the window is open the
@@ -175,10 +195,12 @@ login** in the app's Settings turns it off or on again (see
   held the app reads that list on a timer instead, retrying the watch after
   a growing, randomized wait of at most a minute; if the cluster refuses
   the admin kubeconfig in the watch, the tab says so, and the watch waits
-  until the window opens again. The selected tab's list is re-read every 5 seconds (every 15
-  seconds on Images, Services, Storage, Models, Alerts and Stats (whose storage chart
-  uses the Storage tab's reads), and on Builds once the
-  build engine is ready). The
+  until the window opens again. The selected tab's list is re-read every 5
+  seconds on Workloads and Nodes (and on Builds until the build engine is
+  ready), every 15 seconds on Services, Storage, Models, Alerts and Stats
+  (whose storage chart uses the Storage tab's reads) and on Builds once the
+  engine is ready, and every 60 seconds on Images; Low power doubles each
+  wait (120 seconds on Images). The
   status report is re-read when k3sm changes one of its status records
   (`/var/lib/k3sm/status`) or a launchd job file in
   `/Library/LaunchDaemons` changes: the app watches those two directories
@@ -234,7 +256,7 @@ login** in the app's Settings turns it off or on again (see
   requests alone; the app then looks again every minute. Nothing is written to
   disk; the Stats tab keeps the last hour of samples in memory.
 - The **Update** button is on the Alerts tab's first card ("2 nodes behind
-  v0.1.9", or "Updating…" while a roll runs), when the update plan has an update for this Mac: the
+  `<release>`", or "Updating…" while a roll runs), when the update plan has an update for this Mac: the
   app-carried update or the cluster's managed update (see
   [Updating](#updating)).
 - The **status** at the top of the left panel and of the status popover is
@@ -260,7 +282,7 @@ login** in the app's Settings turns it off or on again (see
     that switch is on.
   - **Nodes**: every node of the cluster, this Mac's first, with its role,
     whether it is Ready (and "cordoned" when it takes no new pods), its k3sm
-    release with how it compares with the cluster's target ("0.1.7 ·
+    release with how it compares with the cluster's target ("`<release>` ·
     behind": current, behind, ahead, updating or unknown), and its live load
     as shares of what it offers ("8% CPU · 20% memory", or "no metrics
     yet"). The target is the release a managed update in progress moves to,
@@ -269,8 +291,8 @@ login** in the app's Settings turns it off or on again (see
     for it. A build of an untagged commit (a pseudo-version) is compared by
     the release it follows and reads "ahead, untagged" or "behind, untagged";
     a dev build or a build from a modified tree is unknown. A line over the list sums it up ("2 nodes
-    on 0.1.8", "1 node behind 0.1.8", "Updating to 0.1.8 · 1 of 3 nodes on
-    it"), and the node inspector shows the node's state with both versions
+    on `<release>`", "1 node behind `<release>`", "Updating to `<release>` · 1 of 3
+    nodes on it"), and the node inspector shows the node's state with both versions
     and the latest release. It renders the same node list the panel and
     Images read, so it makes no read of its own. On the server's app a node
     that is behind offers **Update…** in its context menu and its details,
@@ -311,7 +333,10 @@ login** in the app's Settings turns it off or on again (see
     day, dark by night) with a headline figure where the data has one (pods
     running, nodes with pods, restarts in the last hour, free space on the
     data volume): CPU and memory per node over the last hour (as shares of
-    what each node offers, one point per metrics sample, about 240 per node), pods by
+    each node’s allocatable cores or bytes). The solid line covers the whole
+    Mac including pods. The dashed line sums running pods with complete
+    measurements. Click either chart for quantities and node details.
+    The other charts show pods by
     phase and by node, container restarts in the last hour (the rise in
     each pod's restart count between pod-list reads, in five-minute bars),
     image count and size by node, the bound claims' capacity against the
@@ -788,8 +813,8 @@ the wordmark does.
 The full status and the setting for connections from other devices are in the
 window. Then come the actions:
 
-- **Update to v0.1.8…** (the managed update, naming the release k3sm
-  found) or **Update This Mac to 0.1.8…** (the release the app carries)
+- **Update to `<release>`…** (the managed update, naming the release k3sm
+  found) or **Update This Mac to `<release>`…** (the release the app carries)
   appears when the update plan has one (see [Updating](#updating)), and runs
   it. It shows disabled, with the reason as its help text, when the app
   cannot run it now. While an update rolls it reads **Updating…** and cannot
@@ -856,8 +881,8 @@ still cordoned after that, the window says so and leaves the rest to you:
 `sudo k3sm start` in Terminal finishes it. Any other failure is shown as a
 failed start, with no second try.
 
-These actions need a k3sm release that has `k3sm stop` (any release after
-0.1.7). With an older k3sm, or one that fails those checks, the menu does not
+These actions need a k3sm release that has `k3sm stop` (k3sm 0.2.0 or
+later). With an older k3sm, or one that fails those checks, the menu does not
 show them and the window says why; `sudo k3sm stop` and `sudo k3sm start` work
 in Terminal either way. Like installing, they need an administrator account
 and a release build of the app, or a build from source in developer mode.
@@ -868,8 +893,7 @@ and a release build of the app, or a build from source in developer mode.
 from the app menu's **Settings…** (Command-comma) and from the status item's
 menu. The window opens at the pane you last used, where you last left it.
 While it is open k3sm is in the Dock, as it is while the main window is. The
-status panel the app menu's Settings item used to open is now **View > Show
-Status**, and still hangs from the info button.
+status panel opens from **View > Show Status** and from the info button.
 
 Settings are yours and the app's alone: they take effect at once and need no
 administrator. Anything that changes what k3sm itself does on this Mac stays
@@ -894,7 +918,7 @@ The **General** pane:
   the setting off. A quit because you log out, restart or shut down asks
   nothing and leaves k3sm running. It is off at first, so quitting the app
   leaves k3sm running.
-- **Appearance** is **System** (as macOS is set), **Light** or **Dark** for the app's windows, popover and menus; the menu bar item follows the menu bar. It is System at first.
+- **Appearance** is **System** (as macOS is set), **Light** or **Dark** for the app's windows, popover and menus; the menu bar item follows the menu bar. It is System at first. The appearance button beside the gear at the strip's end switches it too, from System to Light to Dark and back; its symbol shows the one in use.
 - **Animate the Dock icon while the window is open** beats the wings of the
   mark on the Dock icon. With Reduce Motion on in Accessibility settings the
   icon is always still, and the checkbox says so.
@@ -928,9 +952,9 @@ whether the data root is mounted, and the release base the managed update
 reads. Every value is selectable, and a value worth pasting has a **Copy**
 button. A value only an administrator can read shows a lock and "needs an
 administrator; run sudo k3sm status". A k3sm from before this report shows
-each setting as "not reported by this k3sm". Both panes are read-only for
-now: these settings are set by `k3sm install`, and changing them from the app
-comes later. Opening either pane reads the status again.
+each setting as "not reported by this k3sm". Both panes are read-only:
+these settings are set by `k3sm install`, and the app does not change them.
+Opening either pane reads the status again.
 
 The Cluster pane ends with **Kubeconfig**: the path of the admin kubeconfig,
 `~/.kube/config` of your account (where `k3sm install` writes it for you),
@@ -971,8 +995,6 @@ The **Updates** pane (see [The managed update](#the-managed-update)):
     minute after launch, then once a day, spread a little so Macs do not ask
     together, and twice as long under Low power. Off, the app sends nothing
     unless you click Check Now.
-  - **Download app updates when available** (on at first) is kept for the
-    download that follows a found release.
   - The check is one `GET` of a fixed URL on github.com, over https only,
     with the user agent `k3sm-app` and no version, no query string, no cookie
     and no cache; every redirect must stay on GitHub's release hosts. While the
@@ -1015,8 +1037,8 @@ The **Updates** pane (see [The managed update](#the-managed-update)):
   30 minutes (an hour under Low power) to find a new release; the server
   itself checks hourly.
 
-The release source the server checks is set when k3sm is installed and is
-not shown here: `k3sm status` does not report it.
+The release source the server checks is set when k3sm is installed and
+cannot be changed here; Settings > Storage shows it as the release base.
 
 The **Advanced** pane:
 
@@ -1034,9 +1056,10 @@ The **Advanced** pane:
 
 A server checks for a new k3sm release at most once an hour (`sudo k3sm
 update check` checks now), and its status report says when a node runs an
-older release than the latest. The app reads only that report: it never
-contacts the network itself. While the report names a newer release, the
-menu offers **Update to <release>…**, the Alerts tab shows the **Update**
+older release than the latest. For the k3sm release the app reads only that
+report and asks the network nothing; its own check for a newer app is
+described under Settings > Updates. While the report names a newer release, the
+menu offers **Update to `<release>`…**, the Alerts tab shows the **Update**
 card, and Settings > Updates enables **Update Now**. When every node runs the latest release, runs a newer one, or the
 check has no answer, neither appears.
 
@@ -1249,7 +1272,8 @@ When it carries an older k3sm than the one installed, or the installed
 version cannot be read, the app offers no app-carried update; a downgrade
 runs in a terminal.
 
-The app does not update itself and has no built-in downloader. A new version
+The app checks for a newer version of itself (Settings > Updates) and tells
+you, but does not update itself and has no built-in downloader. A new version
 of the app is a new disk image from the GitHub release page, dragged to
 `/Applications` over the old one; the cluster then moves to the release the new
 app carries by the update plan above.
@@ -1532,10 +1556,11 @@ unknown, out of order (a row before its tab is chosen, a pod read with no pod
 selected) or names anything but a read. A tour cannot reach any change to the
 cluster or the administrator step. The app quits with status 0 when the tour
 ends, 1 with the failed step on standard error, and 2 when the tour was
-refused. The runner also writes two lines to standard output.
-`k3sm demo tour: ready` comes once the console is shown, so a recorder can
-wait for it before it starts. `k3sm demo tour: frame x=<x> y=<y> width=<w>
-height=<h>` comes after the `windowFrame` step and gives the window's frame
+refused. The runner also writes two lines of its own to standard output (the
+app's output, not a k3sm command). "k3sm demo tour: ready" comes once the
+console is shown, so a recorder can wait for it before it starts. "k3sm demo
+tour: frame" followed by `x=<x> y=<y> width=<w> height=<h>` comes after the
+`windowFrame` step and gives the window's frame
 as it is then, in whole points from the main screen's top-left corner, as the
 rectangle to capture; a later step may still change the window. Reduce Motion turns off the tour's animations, and the stored tab,
 selection, inspector and window frame are put back before the app quits.
@@ -1550,15 +1575,21 @@ shows as `node`, and an address equal to a node's name shows its masked name.
 ## Releases
 
 A k3sm release that carries the app attaches
-`k3sm_<version>_darwin_arm64.dmg`, listed in `k3sm_<version>_checksums.txt`.
-The image holds `k3sm.app` and an `Applications` link to drag it onto. To
-check a release's image the way a user receives it (the checksum, the
-Developer ID signature, Gatekeeper's verdict, the staple, and the image's
-layout, mounted read-only):
+`k3sm_<version>_darwin_arm64.dmg`, listed in `k3sm_<version>_checksums.txt`. A
+final release of v0.3.0 or later also attaches the signed release index,
+`k3sm_<version>_release-index.p7m` and its alias `k3sm_release-index.p7m`,
+both listed in the checksums file. The image holds `k3sm.app` and an
+`Applications` link to drag it onto. To check a release the way a user
+receives it, the command verifies the image's checksum, its Developer ID
+signature, Gatekeeper's verdict, the staple, and the image's layout (mounted
+read-only), and for a release with an index, the index's signature and the
+fields that bind it to the image and the archive:
 
 ```sh
-hack/release/verify-release.sh vX.Y.Z
+hack/release/verify-release.sh vX.Y.Z --team-id <TEAMID>
 ```
+
+`--team-id` is required for a release with an index and optional otherwise.
 
 `hack/release/release.sh --rehearsal --version vX.Y.Z` builds the same image
 unsigned, with an ad-hoc signed app, as

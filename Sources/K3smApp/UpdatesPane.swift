@@ -44,8 +44,12 @@ struct UpdatesPane: View {
                 AppReleaseLines(model: app.appUpdate, cluster: app.installedVersion)
                 Toggle("Check for app updates automatically", isOn: $preferences.checkAppUpdates)
                     .help(Help.Updates.checkApp)
-                Toggle("Download app updates when available", isOn: $preferences.downloadAppUpdates)
-                    .help(Help.Updates.downloadApp)
+                // Hidden while the app has no downloader; see
+                // AppUpdateFollowUp.downloadSettingShown.
+                if AppUpdateFollowUp.downloadSettingShown {
+                    Toggle("Download app updates when available", isOn: $preferences.downloadAppUpdates)
+                        .help(Help.Updates.downloadApp)
+                }
             }
             group("Releases") {
                 Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 4) {

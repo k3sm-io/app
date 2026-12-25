@@ -25,7 +25,7 @@ import K3smStatus
 
 /// The administrator path for the app swap: the root script, byte for byte,
 /// and the root half it runs (`AdminSwapEngine`) over ad-hoc signed fixture
-/// bundles, with every hostile target the plan names.
+/// bundles, with every hostile target the design in `AppSwapRoot.swift` lists.
 @Suite struct AppSwapRootTests {
     static let team = TeamID("ABCDE12345")!
 

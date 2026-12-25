@@ -2,7 +2,7 @@
 # Copyright The k3sm Authors.
 # SPDX-License-Identifier: Apache-2.0
 #
-# B458.sh -- the gate for the disk-image install path of k3sm.app.
+# disk-image-install.sh -- the gate for the disk-image install path of k3sm.app.
 #
 #   1. swift test, and the suites this build owns must have run and passed:
 #      the root step argv goldens, including the cross-check of every flag
@@ -129,4 +129,4 @@ if LC_ALL=C /usr/bin/grep -aqF 'k3sm-team-id-pin:ABCDE12345' "$tmp/pin-longer"; 
 	echo "    (an unanchored grep would have accepted the longer suffix)"
 fi
 
-echo "B458: green"
+echo "disk-image-install: green"

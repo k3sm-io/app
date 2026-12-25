@@ -78,7 +78,8 @@ public enum AppSwapRootExit {
 /// - root's work and previous directories sit under the copy-out staging
 ///   root, which every root step sweeps when it starts.
 public enum AppSwapRoot {
-    /// The one target, the constant of operator ruling R6.
+    /// The one target, a constant: never read from a request, an argument or
+    /// the environment.
     public static let target = "/Applications/k3sm.app"
     /// The directory the target sits in.
     public static let applicationsDirectory = "/Applications"

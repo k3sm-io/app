@@ -16,9 +16,8 @@ gates run `shellcheck` over their `hack/` scripts and fail when it is not availa
 ### No CI on GitHub, and containers only
 
 There are no GitHub Actions workflows in any k3sm repository, ever, and Actions stays
-disabled; all gates run locally in k3sm pods, through Yureisha CI (the `yureisha/ci`
-commit status) or the repository's own gate script (`hack/ci.sh`). A pull request that
-adds a file under `.github/workflows/` is not merged.
+disabled; all gates run locally in k3sm pods, through each repository's own gate script
+(`hack/ci.sh`). A pull request that adds a file under `.github/workflows/` is not merged.
 
 For supply-chain safety the gate tools run in containers, not on your host: do not
 `brew install`, `go install`, `cargo install` or `pip install` a tool onto the host Mac
@@ -29,7 +28,7 @@ missing.
 ### Go repositories
 
 The Go gate runs `gofmt -l`, `go vet`, `go build`, `go test` (`go test -race` in
-`k3sm`), the per-file license-header check, `staticcheck -tests=false ./...`,
+`apis`, `runtimed`, `darwin-net` and `k3sm`), the per-file license-header check, `staticcheck -tests=false ./...`,
 a `go mod tidy` no-diff check, `hack/verify-deps.sh`, and `govulncheck`, and it compiles
 any integration-tagged tests without running them. Each Go
 repository documents its commands in `docs/GO-STANDARDS.md`. Two tools are pinned,
@@ -70,7 +69,7 @@ sign-off on every commit your branch adds.
 
 ## Commit messages and pull requests
 
-k3sm uses [Conventional Commits](https://www.conventionalcommits.org/). This is **additive** —
+k3sm uses [Conventional Commits](https://www.conventionalcommits.org/). This is **additive**:
 the DCO sign-off above is still required on every commit, and so is any `Co-authored-by:`
 trailer your tooling adds.
 
@@ -88,18 +87,18 @@ The `type` is one of, and only one of:
 
 | `type` | Use it for |
 |---|---|
-| `feat` | New user- or API-visible behavior — a flag, a field, a service, a capability |
+| `feat` | New user- or API-visible behavior, such as a flag, a field, a service, or a capability |
 | `fix` | Correcting behavior that was wrong against its own contract or spec |
 | `docs` | Documentation only (`*.md`, `docs/`, doc comments) |
-| `test` | Tests only — Go `*_test.go` files, Swift `Tests/`, C++ `tests/`, `testdata/`, test fixtures |
+| `test` | Tests only: Go `*_test.go` files, Swift `Tests/`, C++ `tests/`, `testdata/`, test fixtures |
 | `refactor` | Restructuring with no externally observable change |
 | `perf` | A change only in the resource dimension; the body must carry a measurement |
-| `build` | Build, dependency, and packaging surface — `go.mod`, `Package.swift`, `CMakeLists.txt`, `hack/*.sh`, packaging config |
+| `build` | Build, dependency, and packaging surface: `go.mod`, `Package.swift`, `CMakeLists.txt`, `hack/*.sh`, packaging config |
 | `ci` | Continuous-integration configuration |
-| `chore` | Repo housekeeping with no product surface — `.gitignore`, tooling config |
+| `chore` | Repo housekeeping with no product surface: `.gitignore`, tooling config |
 | `revert` | Reverting a commit; the body names the reverted sha, its subject, and why |
 
-The `scope` is the **directory name of the package or subsystem you changed** — literally what
+The `scope` is the **directory name of the package or subsystem you changed**, which is literally what
 `ls` prints (`dns`, `sandbox`, `provider`, `runtime/v1`, `svclb`, `certs`, …; in the Swift
 repositories the lowercased target directory, such as `k3smstatus`; in the C++ SDK a directory
 such as `include` or `tests`), or a cross-cutting area (`docs`, `hack`, `deps`, `ci`). Do not invent a scope the tree does not
@@ -116,8 +115,8 @@ refactor(image): extract the blob-digest verifier
 
 ### Breaking changes
 
-If a consumer that compiled or ran against the previous shape stops working — a removed or
-renamed proto/CRD field, a changed field number, a wire or datastore encoding change — mark it
+If a consumer that compiled or ran against the previous shape stops working (a removed or
+renamed proto/CRD field, a changed field number, a wire or datastore encoding change), mark it
 **both** ways: a `!` after the scope **and** a `BREAKING CHANGE:` footer explaining what breaks
 and how to migrate.
 
@@ -130,7 +129,7 @@ off the Runtime service. Clients must dial Images for these RPCs.
 
 ### Body
 
-Separated from the subject by a blank line, wrapped at 72–80 columns. Say **why** — what was
+Separated from the subject by a blank line, wrapped at 72–80 columns. Say **why**: what was
 wrong, why this shape of fix, and any non-obvious constraint (a platform API that forced the
 approach, an invariant that must not break). Do not restate the diff; `git show` already does
 that. A one-line change with a self-explanatory subject needs no body.
@@ -139,10 +138,10 @@ that. A one-line change with a self-explanatory subject needs no body.
 
 1. Fork (or branch off `main`) and make your change with signed-off commits.
 2. Ensure the repository's `hack/ci.sh` passes locally.
-3. Open a PR against `main`. **The PR title follows the same `type(scope): summary` grammar** —
+3. Open a PR against `main`. **The PR title follows the same `type(scope): summary` grammar**.
    PRs are squash-merged, so the title becomes the commit subject on `main`.
 4. Structure the PR body in this order, keeping every heading. If a section has nothing to
-   report, write "None." — do not delete it.
+   report, write "None." Do not delete it.
 
    ```markdown
    ## Summary
@@ -155,16 +154,16 @@ that. A one-line change with a self-explanatory subject needs no body.
    - **`hack/ci.sh`**: green | not run (<why>)
 
    ## Merge preconditions
-   <"None." — or anything that must happen before a maintainer merges.>
+   <"None." or anything that must happen before a maintainer merges.>
 
    ## Review
    - **Notes**: <review context, known trade-offs, rejected alternatives>
 
-   ## Ledger
+   ## Docs and status
    <Docs or status updates riding this PR, or "None.">
 
    ## Checklist
-   - [ ] Commits signed off (`git commit -s`) — DCO
+   - [ ] Commits signed off (`git commit -s`), DCO
    - [ ] `hack/ci.sh` green locally
    - [ ] Tests added or updated for the change
    - [ ] Docs updated if behavior changed
@@ -180,5 +179,5 @@ the issue by then, it returns to the open queue and you are told so on the issue
 
 ## Reporting security issues
 
-Do **not** open a public issue for a security vulnerability — see
+Do **not** open a public issue for a security vulnerability; see
 [SECURITY.md](SECURITY.md) for the private disclosure process.

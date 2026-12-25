@@ -2,7 +2,7 @@
 # Copyright The k3sm Authors.
 # SPDX-License-Identifier: Apache-2.0
 #
-# B486.sh -- the gate for the server menu's Copy Join Command.
+# copy-join-command.sh -- the gate for the server menu's Copy Join Command.
 #
 #   1. swift test, and the suites and tests this build owns must have run and
 #      passed: the mint (a 15-minute TTL from one constant, `token create
@@ -170,4 +170,4 @@ grep -q 'joinClipboard.clearIfUnchanged()' Sources/K3smApp/AppDelegate.swift \
 	|| { echo "FAIL: the app does not clear the item at quit"; exit 1; }
 echo "    ok"
 
-echo "B486: green"
+echo "copy-join-command: green"

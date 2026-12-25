@@ -22,7 +22,7 @@ import SwiftUI
 /// highlight: a tab, or one of the glyph buttons.
 enum StripControl: Hashable {
     case tab(ConsoleSection)
-    case panel, details, tour, info, settings
+    case panel, details, tour, info, appearance, settings
 }
 
 /// StripHover is which strip control the pointer is over, if any. It lives
@@ -46,11 +46,11 @@ final class StripHover: ObservableObject {
 /// TabStrip is the console's tabs, one per `ConsoleSection`, drawn as
 /// Safari's compact tabs: a capsule per tab in the strip's row
 /// (`ConsoleTabStyle`), the selected one raised and filled with the k3sm
-/// accent, the others flat with a faint fill under the pointer. The tabs share
-/// the room the row gives them evenly, each from its least width
-/// (`TabStripLayout.tabWidth`, its label whole) up to
-/// `TabStripLayout.tabMaximumWidth`; a row narrower than every tab's least
-/// scrolls (`ConsoleStrip`). The sections are fixed, so a tab has no close
+/// accent, the others flat with a faint fill under the pointer. Each tab is
+/// one fixed width, its least (`TabStripLayout.tabWidth`, its label whole),
+/// whatever room the row has or what else it holds, and the tabs sit packed
+/// side by side (`TabStripLayout.tabFrames`); a row narrower than its
+/// natural width scrolls (`ConsoleStrip`). The sections are fixed, so a tab has no close
 /// button and the strip no new-tab button. Each tab fills the strip's
 /// height, its label centred in that height, which is the box
 /// `TabStripLayout.waitingMarkFrame` measures from. The tab on screen shows
@@ -88,7 +88,7 @@ struct TabStrip: View {
                 }
                     .buttonStyle(ConsoleTabStyle(selected: selected == s, hovered: hover.hovered == .tab(s),
                                                  increasedContrast: contrast == .increased,
-                                                 minWidth: TabStripLayout.tabWidth(s.title),
+                                                 width: TabStripLayout.tabWidth(s.title),
                                                  reduceMotion: reduceMotion))
                     .onHover { hover.set(.tab(s), inside: $0) }
                     .accessibilityLabel(s.title)
@@ -113,8 +113,7 @@ struct TabStrip: View {
 
 /// ConsoleTabStyle is one tab of the console's strip, after Safari's compact
 /// tabs: a `TabStripLayout.tabHeight` capsule centred in the strip's height,
-/// at least `minWidth` wide and growing to `TabStripLayout.tabMaximumWidth`,
-/// its label centred. Selected, the capsule is raised: filled with the accent's tint (`Palette.tint`), outlined in the accent and
+/// exactly `width` wide (`TabStripLayout.tabWidth`), its label centred. Selected, the capsule is raised: filled with the accent's tint (`Palette.tint`), outlined in the accent and
 /// labelled in `Palette.navy`, so the selection keeps k3sm's hue rather than
 /// the system blue; otherwise it is flat, labelled in `Palette.ink2`, with a
 /// faint fill only under the pointer or while pressed. With Increase
@@ -125,7 +124,8 @@ struct ConsoleTabStyle: ButtonStyle {
     let selected: Bool
     let hovered: Bool
     var increasedContrast = false
-    var minWidth: Double = 0
+    /// The tab's fixed width; the room the row has never changes it.
+    let width: Double
     /// Reduce Motion: the capsule changes at once, with no fade.
     var reduceMotion = false
 
@@ -136,7 +136,7 @@ struct ConsoleTabStyle: ButtonStyle {
             .font(.system(size: CGFloat(TabStripLayout.fontSize), weight: .medium))
             .foregroundStyle(selected ? Palette.navy : (increasedContrast ? Color.primary : Palette.ink2))
             .padding(.horizontal, CGFloat(TabStripLayout.tabPadding))
-            .frame(minWidth: CGFloat(minWidth), maxWidth: CGFloat(TabStripLayout.tabMaximumWidth), maxHeight: .infinity)
+            .frame(minWidth: CGFloat(width), maxWidth: CGFloat(width), maxHeight: .infinity)
             .background {
                 ZStack {
                     if selected {

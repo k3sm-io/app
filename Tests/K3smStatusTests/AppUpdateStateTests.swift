@@ -172,6 +172,11 @@ struct AppUpdateStateTests {
         #expect(AppUpdateFollowUp.decide(.available("0.2.1", .verified), downloadOn: true, notifyOn: false, notified: nil) == [])
     }
 
+    @Test("the download checkbox stays hidden while the app has no downloader")
+    func downloadSettingHidden() {
+        #expect(!AppUpdateFollowUp.downloadSettingShown)
+    }
+
     @Test("the request: a fixed https GET with a versionless user agent and no query")
     func requestGolden() throws {
         let url = try #require(URL(string: AppUpdateRequest.url))

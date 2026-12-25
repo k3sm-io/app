@@ -2,7 +2,7 @@
 # Copyright The k3sm Authors.
 # SPDX-License-Identifier: Apache-2.0
 #
-# B553.sh -- the gate for the "Allow connections from other devices" setting
+# allow-lan-connections.sh -- the gate for the "Allow connections from other devices" setting
 # in the menu and the window, over `k3sm network lan on|off`.
 #
 #   1. swift test, and the suites and tests this build owns must have run and
@@ -154,4 +154,4 @@ for f in "$pane" Sources/K3smApp/StatusItemController.swift Sources/K3smApp/View
 done
 echo "    ok"
 
-echo "B553: green"
+echo "allow-lan-connections: green"

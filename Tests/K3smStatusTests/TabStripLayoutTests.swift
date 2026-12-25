@@ -26,7 +26,7 @@ struct TabStripLayoutTests {
     private static func fixedParts(button: Double?) -> Double {
         TabStripLayout.itemSpacing
             + (button.map { $0 + TabStripLayout.itemSpacing } ?? 0)
-            + TabStripLayout.searchMinimum + TabStripLayout.itemSpacing
+            + TabStripLayout.searchMinimum + TabStripLayout.itemSpacing + TabStripLayout.controlsLead
             + TabStripLayout.controlsWidth + TabStripLayout.leadingControlsWidth + TabStripLayout.padding
     }
 
@@ -42,16 +42,16 @@ struct TabStripLayoutTests {
         }
     }
 
-    @Test("the icon buttons are details, tour, info and Settings, side by side in one capsule")
+    @Test("the icon buttons are details, tour, info, appearance and Settings, side by side in one capsule")
     func iconButtonsCounted() {
-        #expect(TabStripLayout.iconButtons == 4)
-        #expect(TabStripLayout.controlsWidth == 4 * TabStripLayout.iconButtonWidth + 2 * TabStripLayout.groupInset)
+        #expect(TabStripLayout.iconButtons == 5)
+        #expect(TabStripLayout.controlsWidth == 5 * TabStripLayout.iconButtonWidth + 2 * TabStripLayout.groupInset)
         // A glyph's hover circle holds its symbol, and it fits the tabs' capsule height.
         #expect(TabStripLayout.iconButtonWidth > TabStripLayout.iconSymbolSize)
         #expect(TabStripLayout.iconButtonWidth + 2 * TabStripLayout.groupInset <= TabStripLayout.height)
     }
 
-    @Test("the search field takes the room past the natural width first, up to its ideal, before any tab grows")
+    @Test("the search field takes the room past the natural width, up to its ideal")
     func searchWidthTakesTheRoomFirst() {
         let natural = 860.0
         #expect(TabStripLayout.searchWidth(room: natural, natural: natural) == TabStripLayout.searchMinimum)
@@ -62,11 +62,10 @@ struct TabStripLayoutTests {
         #expect(TabStripLayout.searchWidth(room: .infinity, natural: natural) == TabStripLayout.searchMinimum)
     }
 
-    @Test("a tab is a capsule round its label: least width the label and its padding, growing to a cap")
+    @Test("a tab is a capsule round its label: its width the label and its padding")
     func tabCapsuleGeometry() {
         for title in Self.titles {
             #expect(TabStripLayout.tabWidth(title) == TabStripLayout.labelWidth(title) + 2 * TabStripLayout.tabPadding)
-            #expect(TabStripLayout.tabWidth(title) < TabStripLayout.tabMaximumWidth)
         }
         // Label to label is the two capsules' padding and their gap, the spacing the butterfly needs.
         #expect(TabStripLayout.tabSpacing == 2 * TabStripLayout.tabPadding + TabStripLayout.tabGap)
@@ -145,6 +144,42 @@ struct TabStripLayoutTests {
         }
         // The spacing stays a visible gap: at least the width of one label character.
         #expect(TabStripLayout.tabSpacing >= TabStripLayout.fontSize * PanelLayout.advance)
+    }
+
+    @Test("each tab keeps one width and place, packed at the leading edge, with or without the search field, at any width")
+    func tabWidthsDoNotDependOnTheSearchField() {
+        for badge in [false, true] {
+            let inputs = WindowFrame.ConsoleInputs(inspectorShown: true, stripShown: true, panelCollapsed: false,
+                                                   windowButtonsEdge: nil, developerBadge: badge, labels: Self.titles)
+            let natural = WindowFrame.stripScrollWidth(inputs)
+            let reference = TabStripLayout.row(labels: Self.titles, room: natural, natural: natural, searchShown: false)
+            #expect(reference.tabs.count == Self.titles.count)
+            // Packed at the leading edge: the first tab right after the panel
+            // button's group, each next one a tab gap after the one before,
+            // each at its own least width, never stretched.
+            #expect(reference.tabs.first?.minX == TabStripLayout.leadingControlsWidth)
+            for (index, frame) in reference.tabs.enumerated() {
+                #expect(frame.width == TabStripLayout.tabWidth(Self.titles[index]))
+                if index > 0 {
+                    #expect(abs(frame.minX - (reference.tabs[index - 1].maxX + TabStripLayout.tabGap)) < 1e-9)
+                }
+            }
+            for extra in [0.0, 1, 40, 132, 133, 300, 800] {
+                let room = natural + extra
+                let with = TabStripLayout.row(labels: Self.titles, room: room, natural: natural, searchShown: true)
+                let without = TabStripLayout.row(labels: Self.titles, room: room, natural: natural, searchShown: false)
+                // No tab moves or resizes with the search field or the width.
+                #expect(with.tabs == reference.tabs, "room \(room)")
+                #expect(without.tabs == reference.tabs, "room \(room)")
+                #expect(with.search == TabStripLayout.searchWidth(room: room, natural: natural))
+                #expect(without.search == nil)
+                // The free width is the gap: the search field takes its room
+                // from it, and a hidden field leaves its minimum and spacing to it.
+                #expect(with.gap >= 0)
+                #expect(abs(with.gap + (with.search ?? 0) + TabStripLayout.itemSpacing - without.gap) < 1e-9)
+                #expect(abs(without.gap - (extra + TabStripLayout.searchMinimum + TabStripLayout.itemSpacing)) < 1e-9)
+            }
+        }
     }
 
     @Test("the update button counts only when offered")

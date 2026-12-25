@@ -72,11 +72,11 @@ struct StatsCardsTests {
 
     @Test("pods by node: one node carries every pod; more say how many pods they carry")
     func nodesHeadline() {
-        let one = StatsChartState.ready([StatsBucket("studio", 3)])
+        let one = StatsChartState.ready([StatsBucket("summit", 3)])
         #expect(StatsHeadline.nodes(one) == StatsHeadline(figure: "1", caption: "node carries every pod"))
-        let two = StatsChartState.ready([StatsBucket("studio", 3), StatsBucket("laptop", 4)])
+        let two = StatsChartState.ready([StatsBucket("summit", 3), StatsBucket("linden", 4)])
         #expect(StatsHeadline.nodes(two) == StatsHeadline(figure: "2", caption: "nodes carry 7 pods"))
-        let single = StatsChartState.ready([StatsBucket("studio", 1), StatsBucket("laptop", 0)])
+        let single = StatsChartState.ready([StatsBucket("summit", 1), StatsBucket("linden", 0)])
         #expect(StatsHeadline.nodes(single) == StatsHeadline(figure: "2", caption: "nodes carry 1 pod"))
         #expect(StatsHeadline.nodes(.empty(StatsDisplay.noSamplesYet)) == nil)
     }

@@ -260,11 +260,11 @@ struct ImageStoreTests {
         #expect(ImagePrune.parse(Self.full, forced: true) == .malformed(line: 2))
         let withNote = Self.cache(["  deleted 0 blob(s), 0 B", Self.note])
         #expect(ImagePrune.parse(withNote, forced: true) == .malformed(line: 5))
-        #expect(ImageStoreText.pruned(output: done, node: "studio")
-                == "Deleted 1 blob, 2.0 GiB, on node studio, and 1 untagged manifest from the cluster registry.")
-        #expect(ImageStoreText.pruned(output: Self.cache(["  deleted sha256:" + Self.hex, "  deleted 1 blob(s), 2.0 GiB"]), node: "studio")
-                == "Deleted 1 blob, 2.0 GiB, on node studio.")
-        #expect(ImageStoreText.pruned(output: "garbage", node: "studio").contains("did not say"))
+        #expect(ImageStoreText.pruned(output: done, node: "summit")
+                == "Deleted 1 blob, 2.0 GiB, on node summit, and 1 untagged manifest from the cluster registry.")
+        #expect(ImageStoreText.pruned(output: Self.cache(["  deleted sha256:" + Self.hex, "  deleted 1 blob(s), 2.0 GiB"]), node: "summit")
+                == "Deleted 1 blob, 2.0 GiB, on node summit.")
+        #expect(ImageStoreText.pruned(output: "garbage", node: "summit").contains("did not say"))
     }
 
     /// A forced run that deleted one manifest, its sweep's lines after the
@@ -296,14 +296,14 @@ struct ImageStoreTests {
     func forcedPruneReadsTheSweep() {
         // A k3sm that predates the sweep prints none.
         #expect(ImagePrune.parse(Self.swept([]), forced: true) == Self.sweptRead(nil))
-        #expect(ImageStoreText.pruned(output: Self.swept([]), node: "studio")
-                == "Deleted 1 blob, 2.0 GiB, on node studio, and 1 untagged manifest from the cluster registry.")
+        #expect(ImageStoreText.pruned(output: Self.swept([]), node: "summit")
+                == "Deleted 1 blob, 2.0 GiB, on node summit, and 1 untagged manifest from the cluster registry.")
 
         let clean = ["  swept apps/web, apps/api: freed 3 blob(s), 40.0 MiB"]
         #expect(ImagePrune.parse(Self.swept(clean), forced: true)
                 == Self.sweptRead(.init(repositories: ["apps/web", "apps/api"], blobs: 3, size: "40.0 MiB")))
-        #expect(ImageStoreText.pruned(output: Self.swept(clean), node: "studio")
-                == "Deleted 1 blob, 2.0 GiB, on node studio, and 1 untagged manifest from the cluster registry. "
+        #expect(ImageStoreText.pruned(output: Self.swept(clean), node: "summit")
+                == "Deleted 1 blob, 2.0 GiB, on node summit, and 1 untagged manifest from the cluster registry. "
                 + "The registry's sweep freed 3 blobs, 40.0 MiB.")
 
         let every = [
@@ -318,24 +318,24 @@ struct ImageStoreTests {
                 == Self.sweptRead(.init(repositories: ["apps/web"], blobs: 1, size: "512 B", stopped: ["apps/big"],
                                         reviewing: ["apps/new", "apps/newer"], failed: ["apps/bad"],
                                         error: "collect: unexpected status 503: the registry is busy")))
-        #expect(ImageStoreText.pruned(output: Self.swept(every), node: "studio").hasSuffix(
+        #expect(ImageStoreText.pruned(output: Self.swept(every), node: "summit").hasSuffix(
             " The registry's sweep freed 1 blob, 512 B; its scheduled garbage collection reclaims the rest."))
 
         // A braked sweep frees nothing.
         let braked = ["  swept apps/web: freed 0 blob(s), 0 B", "  sweep stopped by the mass-delete brake, nothing freed: apps/web"]
         #expect(ImagePrune.parse(Self.swept(braked), forced: true)
                 == Self.sweptRead(.init(repositories: ["apps/web"], stopped: ["apps/web"])))
-        #expect(ImageStoreText.pruned(output: Self.swept(braked), node: "studio").hasSuffix(
+        #expect(ImageStoreText.pruned(output: Self.swept(braked), node: "summit").hasSuffix(
             " The registry's sweep freed nothing now; its scheduled garbage collection reclaims the layers later."))
 
         // A sweep that failed before it ran: no repository came back.
         let failed = ["  swept : freed 0 blob(s), 0 B", "  sweep: Post \"https://registry-k3sm:6450/collect\": EOF" + Self.sweepErrorTail]
         #expect(ImagePrune.parse(Self.swept(failed), forced: true)
                 == Self.sweptRead(.init(error: "Post \"https://registry-k3sm:6450/collect\": EOF")))
-        #expect(!ImageStoreText.pruned(output: Self.swept(failed), node: "studio").contains("did not say"))
+        #expect(!ImageStoreText.pruned(output: Self.swept(failed), node: "summit").contains("did not say"))
 
         let nothing = ["  swept apps/web: freed 0 blob(s), 0 B"]
-        #expect(ImageStoreText.pruned(output: Self.swept(nothing), node: "studio").hasSuffix(" The registry's sweep freed nothing."))
+        #expect(ImageStoreText.pruned(output: Self.swept(nothing), node: "summit").hasSuffix(" The registry's sweep freed nothing."))
     }
 
     struct SweepRefused: Sendable, CustomTestStringConvertible {
@@ -367,7 +367,7 @@ struct ImageStoreTests {
     @Test("a forced prune refuses a sweep line out of renderSweep's shape or order", arguments: sweepRefused)
     func forcedPruneRefusesABadSweep(_ c: SweepRefused) {
         #expect(ImagePrune.parse(Self.swept(c.sweep), forced: true) == .malformed(line: c.line))
-        #expect(ImageStoreText.pruned(output: Self.swept(c.sweep), node: "studio").contains("did not say"))
+        #expect(ImageStoreText.pruned(output: Self.swept(c.sweep), node: "summit").contains("did not say"))
     }
 
     @Test("the sweep's lines are read only where renderPrune prints them")
@@ -401,14 +401,14 @@ struct ImageStoreTests {
     func previewText() {
         let many = (0..<(ImagePrunePreview.shownDigests + 5)).map { _ in "sha256:" + Self.hex }
         let preview = ImagePrunePreview(digests: many, size: "3.0 GiB", kept: [.init(reason: "reachable", count: 2)], registry: .init())
-        #expect(ImageStoreText.pruneLead(preview, node: "studio")
-                == "On node studio, this Mac, the prune would delete 205 blobs no pod and no name references, 3.0 GiB:")
+        #expect(ImageStoreText.pruneLead(preview, node: "summit")
+                == "On node summit, this Mac, the prune would delete 205 blobs no pod and no name references, 3.0 GiB:")
         let lines = ImageStoreText.pruneDigests(preview)
         #expect(lines.count == ImagePrunePreview.shownDigests + 1)
         #expect(lines.last == "and 5 more")
         #expect(ImageStoreText.pruneKept(preview) == "Kept: 2 reachable.")
         let empty = ImagePrunePreview(digests: [], size: "0 B", kept: [], registry: .init())
-        #expect(ImageStoreText.pruneLead(empty, node: "studio").hasPrefix("Nothing to reclaim in the cache of node studio"))
+        #expect(ImageStoreText.pruneLead(empty, node: "summit").hasPrefix("Nothing to reclaim in the cache of node summit"))
         #expect(empty.nothingToReclaim)
         #expect(ImageStoreText.pruneKept(empty) == nil)
     }
@@ -509,7 +509,7 @@ struct ImageStoreTests {
 
     // MARK: this Mac's node
 
-    static let here = ImageStoreScope(node: "studio")
+    static let here = ImageStoreScope(node: "summit")
 
     static func image(nodes: [String], tags: [String: [String]]) -> NodeImage {
         var image = NodeImage(key: "sha256:" + hex, digest: "sha256:" + hex, names: ["nginx:1"], sizeBytes: 1, nodes: nodes)
@@ -522,24 +522,24 @@ struct ImageStoreTests {
         #expect(ImageStoreScope.decide(report: nil).node == nil)
         #expect(ImageStoreScope(node: "$(id)").node == nil)
         #expect(ImageStoreScope(node: nil).label == "This Mac: node not known")
-        #expect(Self.here.label == "This Mac: node studio")
+        #expect(Self.here.label == "This Mac: node summit")
     }
 
     @Test("the tags come from each node's own names, unclipped, and only those ImageRef passes")
     func tagsPerNode() throws {
         let long = "registry.example.com/" + String(repeating: "a", count: 170) + ":1"
-        let a = ImagesListTests.node("studio", images: #"""
+        let a = ImagesListTests.node("summit", images: #"""
             [{"names":["docker.io/library/nginx@sha256:\#(Self.hex)","docker.io/library/nginx:1.27","\#(long)"],"sizeBytes":7},
              {"names":["docker.io/library/nginx:1.2\u200B7"],"sizeBytes":7}]
             """#)
-        let b = ImagesListTests.node("laptop", images: #"""
+        let b = ImagesListTests.node("linden", images: #"""
             [{"names":["docker.io/library/nginx@sha256:\#(Self.hex)","docker.io/library/nginx:latest"],"sizeBytes":7}]
             """#)
         let read = try NodeListRead.decode(ImagesListTests.list([a, b]))
         guard case .listed(let images) = read.images else { Issue.record("not listed"); return }
         let nginx = try #require(images.first { $0.digest == "sha256:" + Self.hex })
-        #expect(nginx.tags["studio"]?.map(\.value) == ["docker.io/library/nginx:1.27", long])
-        #expect(nginx.tags["laptop"]?.map(\.value) == ["docker.io/library/nginx:latest"])
+        #expect(nginx.tags["summit"]?.map(\.value) == ["docker.io/library/nginx:1.27", long])
+        #expect(nginx.tags["linden"]?.map(\.value) == ["docker.io/library/nginx:latest"])
         #expect(nginx.names.contains(StatusDisplay.clip(long)))
         #expect(StatusDisplay.clip(long) != long)
         // The zero-width space clips to a real-looking name, which is never offered.
@@ -550,7 +550,7 @@ struct ImageStoreTests {
 
     // MARK: the Pods column
 
-    static func pod(_ name: String, image: String, node: String? = "studio") -> Pod {
+    static func pod(_ name: String, image: String, node: String? = "summit") -> Pod {
         Pod(name: name, namespace: "default", uid: name, image: image, kind: .nativeProcess, phase: "Running", health: .running,
             ready: true, restarts: 0, ports: [], owner: nil, created: nil, cpuRequest: nil, memoryRequest: nil, nodeName: node)
     }
@@ -559,8 +559,8 @@ struct ImageStoreTests {
     func podCounts() {
         let nginx = NodeImage(key: "sha256:" + Self.hex, digest: "sha256:" + Self.hex,
                               names: ["docker.io/library/nginx:1.27", "docker.io/library/nginx@sha256:" + Self.hex],
-                              sizeBytes: 1, nodes: ["studio"])
-        let other = NodeImage(key: "ghcr.io/x/y:1", digest: nil, names: ["ghcr.io/x/y:1"], sizeBytes: 1, nodes: ["studio"])
+                              sizeBytes: 1, nodes: ["summit"])
+        let other = NodeImage(key: "ghcr.io/x/y:1", digest: nil, names: ["ghcr.io/x/y:1"], sizeBytes: 1, nodes: ["summit"])
         let pods = [
             Self.pod("a", image: "nginx:1.27"), Self.pod("b", image: "docker.io/library/nginx:1.27"),
             Self.pod("c", image: "quay.io/x/nginx@sha256:" + Self.hex), Self.pod("d", image: "nginx:1.26"), Self.pod("e", image: ""),
@@ -598,9 +598,9 @@ struct ImageStoreTests {
 
     @Test("Pull's question names the registry in its own sentence")
     func pullQuestion() {
-        let hub = ImageStoreText.pullQuestion(ImageRef("nginx:1.27")!, node: "studio")
+        let hub = ImageStoreText.pullQuestion(ImageRef("nginx:1.27")!, node: "summit")
         #expect(hub.title == "Mirror nginx:1.27?")
-        #expect(hub.message == "k3sm pulls nginx:1.27 into the image cache of node studio, this Mac, then copies it into the cluster registry, "
+        #expect(hub.message == "k3sm pulls nginx:1.27 into the image cache of node summit, this Mac, then copies it into the cluster registry, "
                 + "which nodes pull from when its own registry cannot be reached. "
                 + "The copy uses the server's own administrator credential, not your kubeconfig, so on an agent it is skipped. "
                 + "The image daemon, running as root, contacts this node's own registry if it has one, "
@@ -629,23 +629,23 @@ struct ImageStoreTests {
         #expect(ImageStoreText.prompt(pull: ImageRef("localhost:5000/a:1")!) == "k3sm wants to pull localhost:5000/a:1 into this Mac's image cache.")
         #expect(ImageStoreText.promptPruneDryRun.contains("this Mac"))
         #expect(ImageStoreText.promptPrune.contains("this Mac"))
-        #expect(ImageStoreText.pulled(ref, node: "studio", output: "up to date nginx:1.27\r  digest:   sha256:x\r  mirror:   registry-k3sm:6450/docker.io/library/nginx:1.27",
+        #expect(ImageStoreText.pulled(ref, node: "summit", output: "up to date nginx:1.27\r  digest:   sha256:x\r  mirror:   registry-k3sm:6450/docker.io/library/nginx:1.27",
                                       warning: nil)
-                == "nginx:1.27 was already up to date on node studio and was copied into the cluster registry as registry-k3sm:6450/docker.io/library/nginx:1.27.")
-        #expect(ImageStoreText.pulled(ref, node: "studio", output: "pulled nginx:1.27", warning: nil)
-                == "Pulled nginx:1.27 on node studio, but k3sm did not report a copy in the cluster registry.")
+                == "nginx:1.27 was already up to date on node summit and was copied into the cluster registry as registry-k3sm:6450/docker.io/library/nginx:1.27.")
+        #expect(ImageStoreText.pulled(ref, node: "summit", output: "pulled nginx:1.27", warning: nil)
+                == "Pulled nginx:1.27 on node summit, but k3sm did not report a copy in the cluster registry.")
         // On an agent the copy needs the server: the line says it was skipped, over the CLI's warning.
-        let skipped = "Pulled nginx:1.27 on node laptop. The copy into the cluster registry was skipped: it needs the server, "
+        let skipped = "Pulled nginx:1.27 on node linden. The copy into the cluster registry was skipped: it needs the server, "
             + "whose own credential writes it."
-        #expect(ImageStoreText.pulled(ref, node: "laptop", role: .agent, output: "pulled nginx:1.27", warning: nil) == skipped)
-        #expect(ImageStoreText.pulled(ref, node: "laptop", role: .agent, output: "pulled nginx:1.27",
+        #expect(ImageStoreText.pulled(ref, node: "linden", role: .agent, output: "pulled nginx:1.27", warning: nil) == skipped)
+        #expect(ImageStoreText.pulled(ref, node: "linden", role: .agent, output: "pulled nginx:1.27",
                                       warning: "k3sm image pull: warning: no admin credential\n") == skipped)
         // A mirror name that does not pass ImageRef is not shown.
-        #expect(ImageStoreText.pulled(ref, node: "studio", output: "pulled nginx:1.27\n  mirror:   evil\u{202E}name; id", warning: nil)
-                == "Pulled nginx:1.27 on node studio, but k3sm did not report a copy in the cluster registry.")
+        #expect(ImageStoreText.pulled(ref, node: "summit", output: "pulled nginx:1.27\n  mirror:   evil\u{202E}name; id", warning: nil)
+                == "Pulled nginx:1.27 on node summit, but k3sm did not report a copy in the cluster registry.")
         let local = ImageRef("registry-k3sm:6450/app:v1")!
-        #expect(ImageStoreText.pulled(local, node: "studio", output: "pulled registry-k3sm:6450/app:v1", warning: nil)
-                == "Pulled registry-k3sm:6450/app:v1 on node studio.")
+        #expect(ImageStoreText.pulled(local, node: "summit", output: "pulled registry-k3sm:6450/app:v1", warning: nil)
+                == "Pulled registry-k3sm:6450/app:v1 on node summit.")
         #expect(ImageStoreText.untagged(tag) == "Untagged registry-k3sm:6450/nginx:1.27 in the cluster registry.")
     }
 }

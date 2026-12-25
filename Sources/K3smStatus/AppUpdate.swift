@@ -213,7 +213,7 @@ public enum AppUpdateState: Equatable, Sendable {
     case upToDate(String)
     case available(String, AppUpdateDownload)
     /// A verified release candidate above this build. It is stated and not
-    /// offered: the app has no way to download one yet.
+    /// offered: the app offers only final releases.
     case candidateVerified(String)
     /// The update row names this candidate and it has no signed index, so
     /// there is nothing to offer for it, and the stable index offers nothing
@@ -341,6 +341,14 @@ public enum AppUpdateSchedule {
 public enum AppUpdateFollowUp: Equatable, Sendable {
     case notify(String)
     case download(String)
+
+    /// Whether the Updates pane shows the "Download app updates when
+    /// available" checkbox. It is hidden while the app has no downloader:
+    /// the `.download` follow-up is only logged, so the checkbox would
+    /// promise a download that does not happen. `pref.downloadAppUpdates`
+    /// and the follow-up stay as they are, so showing it again is this one
+    /// value.
+    public static let downloadSettingShown = false
 
     public static func decide(_ state: AppUpdateState, downloadOn: Bool, notifyOn: Bool, notified: String?) -> [AppUpdateFollowUp] {
         guard case .available(let release, let download) = state else { return [] }

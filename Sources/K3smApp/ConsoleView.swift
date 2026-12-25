@@ -88,11 +88,11 @@ struct ConsoleView: View {
         let inputs = app.consoleMinimumInputs
         let size = WindowFrame.minimum(inputs)
         // Only before the first layout does the content's width reach the split.
-        let estimate = PanelLayout.naturalWidth(regions: panel.layoutRegions, measured: app.consolePanelMeasured)
+        let range = PanelLayout.compactRange
         ConsoleSplit(
             app: app,
-            range: app.consolePanelWidth.range(estimate: estimate),
-            width: app.consolePanelWidth.shown(estimate: estimate),
+            range: range,
+            width: PanelLayout.clamp(app.consolePanelWidth.shown(estimate: range.upperBound), to: range),
             collapsed: app.consolePanelCollapsed,
             contentMinimum: TabStripLayout.columnMinimum,
             inspectorWidth: app.inspectorWidth,
@@ -114,16 +114,14 @@ struct ConsoleView: View {
         .overlay { TourOverlay(tour: app.tour) }
         .ignoresSafeArea()
         .onAppear {
-            app.panelOpened(natural: naturalWidth(panel), measured: app.consolePanelMeasured != nil)
+            app.panelOpened(natural: range.upperBound, measured: true)
             if app.pane.readsCluster { startReads() }
         }
         .onDisappear { stopReads() }
         // The install check succeeding flips the pane to the tabs in place:
         // the reads start here, not from a new window.
         .onChange(of: app.pane.readsCluster) { _, reads in reads ? startReads() : stopReads() }
-        // The first measurement after the window opened lays the panel out;
-        // later ones (live content) are ignored by `PanelWidth.measured`.
-        .onChange(of: app.consolePanelMeasured) { app.panelLaidOut(natural: naturalWidth(panel)) }
+
     }
 
     /// Starts the console's reads: the tabs, the report loop and the flap.
@@ -139,10 +137,7 @@ struct ConsoleView: View {
         app.stopReportPolling()
     }
 
-    /// The panel's natural width for its content now.
-    private func naturalWidth(_ panel: MacPanel) -> Double {
-        PanelLayout.naturalWidth(regions: panel.layoutRegions, measured: app.consolePanelMeasured)
-    }
+
 }
 
 /// ConsoleContent is the split view's middle pane. While nothing is
@@ -241,9 +236,11 @@ struct ConsoleContent: View {
 
 /// ConsoleStrip is the row above the tab, laid out like Safari's toolbar
 /// with compact tabs: the panel button that hides or shows the left panel in
-/// a capsule of its own, the tabs (`TabStrip`) taking the row's free width,
-/// the Developer mode badge while the developer-mode marker counts on a
-/// developer build, the tab's search field (on a tab with rows to search),
+/// a capsule of its own, the tabs (`TabStrip`), each at one fixed width and
+/// packed at the leading edge, a flexible gap that takes the row's free
+/// width, then at the trailing edge the Developer mode badge while the
+/// developer-mode marker counts on a developer build, the tab's search
+/// field (on a tab with rows to search),
 /// and one capsule (`StripButtonGroup`) holding the details button that shows
 /// or collapses the inspector, the tour button, the info button that opens
 /// the status panel, and the gear that opens Settings. A tab's bulk actions
@@ -254,24 +251,33 @@ struct ConsoleContent: View {
 struct ConsoleStrip: View {
     @ObservedObject var app: AppModel
     @ObservedObject var workloads: WorkloadsModel
+    /// The appearance button reads and sets the app's appearance preference.
+    @ObservedObject var preferences: PreferencesStore
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(app: AppModel) {
         self.app = app
         self.workloads = app.workloads
+        self.preferences = PreferencesStore.shared
     }
 
     var body: some View {
-        let natural = WindowFrame.stripScrollWidth(app.consoleMinimumInputs)
+        let inputs = app.consoleMinimumInputs
+        let natural = WindowFrame.stripScrollWidth(inputs)
         GeometryReader { geo in
+            // The search field's width comes out of the gap after the tabs,
+            // never from a tab (`TabStripLayout.row`).
+            let layout = TabStripLayout.row(labels: inputs.labels, room: Double(geo.size.width), natural: natural,
+                                            searchShown: searchShown)
+            let searchWidth = layout.search ?? TabStripLayout.searchMinimum
             // Narrower than its labels need, the strip scrolls sideways;
             // otherwise it is drawn as it always was, so the window can be
             // dragged by its background.
             if Overflow.scrolls(room: Double(geo.size.width), natural: natural) {
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal) {
-                        row(search: TabStripLayout.searchMinimum).frame(width: CGFloat(natural)).frame(maxHeight: .infinity)
+                        row(search: searchWidth).frame(width: CGFloat(natural)).frame(maxHeight: .infinity)
                     }
                     .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                     .onChange(of: app.section) { _, section in
@@ -283,7 +289,7 @@ struct ConsoleStrip: View {
                     }
                 }
             } else {
-                row(search: TabStripLayout.searchWidth(room: Double(geo.size.width), natural: natural))
+                row(search: searchWidth)
                     .frame(width: geo.size.width, height: geo.size.height)
             }
         }
@@ -301,11 +307,21 @@ struct ConsoleStrip: View {
         .onChange(of: app.statusPanelShown) { app.stripHover.hovered = nil }
     }
 
-    /// The strip's items: the panel button's group, the tabs with the free
-    /// width after them, the badge, the search field and the icon buttons'
-    /// group, with the strip's trailing half padding. The search field is
-    /// `search` wide (`TabStripLayout.searchWidth`), so the tabs, not the
-    /// field, take the room past it.
+    /// Whether the selected tab shows the search field in the strip: the
+    /// tabs with rows to search, the `switch` in `row(search:)`.
+    private var searchShown: Bool {
+        switch app.section {
+        case .workloads: app.workloadsView == .pods
+        case .nodes, .images, .services, .storage, .models: true
+        case .cluster, .builds, .stats: false
+        }
+    }
+
+    /// The strip's items: the panel button's group, the tabs at their fixed
+    /// widths, the flexible gap, the badge, the search field and the icon
+    /// buttons' group, with the strip's trailing half padding. The search
+    /// field is `search` wide (`TabStripLayout.searchWidth`); the gap, not a
+    /// tab, takes the room past it, so the tabs never move or resize.
     private func row(search searchWidth: Double) -> some View {
         let hover = app.stripHover
         return HStack(spacing: CGFloat(TabStripLayout.itemSpacing)) {
@@ -318,8 +334,8 @@ struct ConsoleStrip: View {
                     app.consolePanelCollapsed.toggle()
                 }
             }
-            // The tabs take the row's free width up to their widest;
-            // what is left sits after the last tab, before the controls.
+            // The tabs keep their fixed widths at the leading edge; the
+            // spacer is the gap that takes the row's free width.
             HStack(spacing: 0) {
                 TabStrip(selected: app.section, waiting: app.waiting, hover: hover) { app.section = $0 }
                     .tourTarget(.tabs, app.tour)
@@ -368,11 +384,18 @@ struct ConsoleStrip: View {
                 .popover(isPresented: $app.statusPanelShown, arrowEdge: .bottom) {
                     StatusPopoverPanel(model: app)
                 }
+                StripGlyphButton(control: .appearance, symbol: preferences.appearance.symbol,
+                                 label: "Appearance: \(preferences.appearance.title)",
+                                 help: Help.Strip.appearance(preferences.appearance), hover: hover) {
+                    preferences.appearance = preferences.appearance.next
+                }
                 StripGlyphButton(control: .settings, symbol: "gearshape", label: "Settings",
                                  help: Help.Strip.settings, hover: hover) {
                     SettingsWindowController.shared?.show()
                 }
             }
+            // A little more room before the glyphs than between the other items.
+            .padding(.leading, CGFloat(TabStripLayout.controlsLead))
     }
         .padding(.trailing, CGFloat(TabStripLayout.padding / 2))
         // Keyboard focus rings and pressed controls take k3sm's accent, not the system blue.
@@ -380,8 +403,8 @@ struct ConsoleStrip: View {
     }
 
     /// The tab's search field at `width`: its ideal 180 pt when the strip
-    /// has room, narrowing to `TabStripLayout.searchMinimum` before any tab
-    /// is squeezed.
+    /// has room, narrowing to `TabStripLayout.searchMinimum` as the gap after
+    /// the tabs closes; a tab is never squeezed for it.
     private func search(_ text: Binding<String>, width: Double) -> some View {
         TextField("Search", text: text).textFieldStyle(.roundedBorder).frame(width: CGFloat(width))
     }

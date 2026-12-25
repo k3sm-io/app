@@ -17,9 +17,10 @@ limitations under the License.
 /// TabStripLayout sizes the console's strip, the row above the tab, drawn in
 /// the look of Safari's compact tabs: each tab a capsule in the row (the
 /// selected one raised and filled with the k3sm accent, the others flat),
-/// the tabs sharing the row's free width evenly up to `tabMaximumWidth`, and
+/// each tab at one fixed width, its least (`tabWidth`), packed at the row's
+/// leading edge, the row's free width a gap after the last tab (`row`), and
 /// the strip's glyph buttons in grouped capsules (the panel button at its
-/// start, the four icon buttons at its end). It sums the tab labels and their
+/// start, the five icon buttons at its end). It sums the tab labels and their
 /// capsules, the search field at its minimum (Update is the Alerts tab's
 /// card, so the console's strip passes no `buttonWidth`) and the two button
 /// groups, with the strip's gaps and padding. Widths are estimated the way `PanelLayout` estimates them,
@@ -39,22 +40,21 @@ public enum TabStripLayout {
     /// From one label's end to the next label's start: the two capsules'
     /// padding and the gap between them, 14 pt, the least that still holds
     /// the waiting butterfly's landing (`Perch.landingStart` is 12 pt before
-    /// the label). It was 16 before the Stats tab; with `itemSpacing` and
-    /// `searchMinimum` it keeps the nine labels, at the estimate's wide
+    /// the label). With `itemSpacing` and `searchMinimum` it keeps the nine
+    /// labels, at the estimate's wide
     /// advance, inside a 1440 pt window with the panel and inspector shown.
     public static let tabSpacing: Double = 2 * tabPadding + tabGap
     /// A tab capsule's height, centred in the strip's `height`.
     public static let tabHeight: Double = 28
-    /// The widest a tab grows to when the row has room to spare; past it
-    /// the room is left empty after the last tab, as Safari does.
-    public static let tabMaximumWidth: Double = 200
     /// The gap between the strip's items: the panel button's group, the
-    /// tabs, the badge, the search field and the icon buttons' group (12 pt
-    /// before the Stats tab, 10 pt before the capsules; the strip's `HStack`
-    /// uses this value).
+    /// tabs, the badge, the search field and the icon buttons' group (the
+    /// strip's `HStack` uses this value).
     public static let itemSpacing: Double = 8
-    /// The icon buttons at the strip's end: details, tour, info and Settings.
-    public static let iconButtons = 4
+    /// The icon buttons at the strip's end: details, tour, info, appearance and Settings.
+    public static let iconButtons = 5
+    /// The room before the icon buttons' group, past `itemSpacing`, so the
+    /// search field does not crowd the glyphs.
+    public static let controlsLead: Double = 6
     /// One glyph button's width and height: a 15 pt symbol in a 26 pt hover
     /// circle, the size of Safari's toolbar glyphs.
     public static let iconButtonWidth: Double = 26
@@ -68,17 +68,17 @@ public enum TabStripLayout {
     /// The panel button's group at the strip's start, before the tabs, with
     /// its gap: one glyph button in a capsule of its own.
     public static let leadingControlsWidth: Double = iconButtonWidth + 2 * groupInset + itemSpacing
-    /// The search field's minimum width (100 pt before the Stats tab); it
-    /// grows to its ideal 180 pt whenever the window is wider than its least.
-    public static let searchMinimum: Double = 72
-    /// The search field's widest, which it takes before any tab grows.
+    /// The search field's minimum width; it grows to its ideal 180 pt
+    /// whenever the window is wider than its least.
+    public static let searchMinimum: Double = 48
+    /// The search field's widest.
     public static let searchIdeal: Double = 180
 
     /// The search field's width in a strip `room` wide whose natural width
     /// (the field at its minimum) is `natural`: the minimum plus the room
-    /// past the natural width, up to `searchIdeal`. The tabs share what is
-    /// left past that; a strip narrower than its natural width scrolls with
-    /// the field at its minimum.
+    /// past the natural width, up to `searchIdeal`. It takes that room from
+    /// the gap after the last tab, never from a tab (`row`); a strip
+    /// narrower than its natural width scrolls with the field at its minimum.
     public static func searchWidth(room: Double, natural: Double) -> Double {
         guard room.isFinite, natural.isFinite, room > natural else { return searchMinimum }
         return min(searchIdeal, searchMinimum + (room - natural))
@@ -157,8 +157,9 @@ public enum TabStripLayout {
         Double(display(label).count) * fontSize * PanelLayout.advance
     }
 
-    /// One tab's least width: its label at the estimated width and the
-    /// capsule's padding on both sides. A tab grows from it to `tabMaximumWidth`.
+    /// One tab's width: its label at the estimated width and the capsule's
+    /// padding on both sides. It is fixed: a tab never grows or shrinks with
+    /// the room, the search field or the badge.
     public static func tabWidth(_ label: String, fontSize: Double = Self.fontSize) -> Double {
         labelWidth(label, fontSize: fontSize) + 2 * tabPadding
     }
@@ -192,8 +193,8 @@ public enum TabStripLayout {
     }
 
     /// The strip's minimum width: the tabs (`tabsWidth`; the free width
-    /// they do not take sits after the last one and costs nothing at the
-    /// least), the Developer mode badge while it is shown (`badgeWidth`
+    /// sits in the gap after the last one and costs nothing at the least),
+    /// the Developer mode badge while it is shown (`badgeWidth`
     /// non-nil; it never shrinks), the update button when one is offered
     /// (`buttonWidth` non-nil), the search field's minimum, the icon buttons,
     /// the gaps between the items and the strip's `padding`.
@@ -205,8 +206,42 @@ public enum TabStripLayout {
         width += itemSpacing
         if let badgeWidth { width += badgeWidth + itemSpacing }
         if let buttonWidth { width += buttonWidth + itemSpacing }
-        width += searchWidth + itemSpacing
+        width += searchWidth + itemSpacing + controlsLead
         return width + controlsWidth + padding
+    }
+
+    /// Where each tab sits in the strip's row, from the row's leading edge
+    /// (past the strip's leading inset): after the panel button's group and
+    /// its gap (`leadingControlsWidth`), each tab `tabWidth` wide and
+    /// `tabGap` after the one before. The labels alone decide it, so no tab
+    /// moves or resizes as the search field, the badge or the room changes.
+    public static func tabFrames(labels: [String], fontSize: Double = Self.fontSize) -> [TabFrame] {
+        var frames: [TabFrame] = []
+        var x = leadingControlsWidth
+        for label in labels {
+            let width = tabWidth(label, fontSize: fontSize)
+            frames.append(TabFrame(minX: x, width: width))
+            x += width + tabGap
+        }
+        return frames
+    }
+
+    /// The strip's row in `room` (the strip's width past its leading inset)
+    /// whose natural width is `natural` (`WindowFrame.stripScrollWidth`,
+    /// which counts the search field at its minimum), with the search field
+    /// shown or not (`searchShown`): the tabs at `tabFrames`, the search
+    /// field at `searchWidth(room:natural:)` while shown, and the `gap`, the
+    /// free width between the last tab and the trailing items (past the
+    /// row's usual `itemSpacing`). The row is drawn at the larger of `room`
+    /// and `natural` (`Overflow.extent`; narrower, it scrolls). The gap
+    /// takes every change of width: the search field's room comes out of
+    /// it, and a hidden field leaves its minimum and its spacing to it.
+    public static func row(labels: [String], room: Double, natural: Double, searchShown: Bool,
+                           fontSize: Double = Self.fontSize) -> StripRow {
+        let extra = Overflow.extent(room: room, natural: natural) - (natural.isFinite ? max(0, natural) : 0)
+        let search = searchShown ? searchWidth(room: room, natural: natural) : nil
+        let gap = extra + (search.map { searchMinimum - $0 } ?? (searchMinimum + itemSpacing))
+        return StripRow(tabs: tabFrames(labels: labels, fontSize: fontSize), gap: max(0, gap), search: search)
     }
 
     /// The tab column's natural width (the strip and the tab under it), the
@@ -236,8 +271,9 @@ public enum TabStripLayout {
 
     /// Where the window's close, minimize and zoom buttons end, measured
     /// from the window's leading edge, when the window cannot say: the
-    /// standard buttons under a transparent title bar end before 78 pt.
-    public static let windowButtonsFallback: Double = 78
+    /// standard buttons, placed by `WindowButtons`, end at 79 pt, and the
+    /// fallback rounds that up to 80.
+    public static let windowButtonsFallback: Double = 80
     /// The farthest a reported button edge is believed; a larger value is a
     /// layout that has not settled, and the fallback is used instead.
     public static let windowButtonsCeiling: Double = 200
@@ -292,6 +328,35 @@ public enum TabStripLayout {
         let panel = panelCollapsed ? 0 : PanelLayout.minimum + dividerWidth
         let details = inspectorShown ? inspector + dividerWidth : 0
         return panel + columnMinimum + details
+    }
+}
+
+/// TabFrame is one tab's place in the strip's row: its leading edge from
+/// the row's leading edge, and its width.
+public struct TabFrame: Equatable, Sendable {
+    public let minX: Double
+    public let width: Double
+
+    public init(minX: Double, width: Double) {
+        self.minX = minX
+        self.width = width
+    }
+
+    public var maxX: Double { minX + width }
+}
+
+/// StripRow is the strip's row laid out (`TabStripLayout.row`): the tabs,
+/// the flexible gap after the last one, and the search field's width while
+/// it is shown (nil while it is not).
+public struct StripRow: Equatable, Sendable {
+    public let tabs: [TabFrame]
+    public let gap: Double
+    public let search: Double?
+
+    public init(tabs: [TabFrame], gap: Double, search: Double?) {
+        self.tabs = tabs
+        self.gap = gap
+        self.search = search
     }
 }
 

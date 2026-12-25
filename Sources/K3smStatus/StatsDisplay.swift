@@ -48,7 +48,7 @@ public enum StatsChart: String, CaseIterable, Identifiable, Sendable {
     /// The chart's units and span, under its title.
     public var unit: String {
         switch self {
-        case .cpu, .memory: return "% of allocatable · last hour"
+        case .cpu, .memory: return "% of node allocatable · last hour"
         case .podsByPhase, .podsByNode: return "pods · last read"
         case .restarts: return "restarts per 5 min · last hour"
         case .images: return "GB held · image count · last read"
@@ -201,10 +201,36 @@ public enum StatsDisplay {
         return line
     }
 
-    /// The latest point of each line, for the line under a usage chart:
-    /// "studio 12% · laptop 40%".
+    public static func share(_ value: Double?) -> String {
+        guard let value else { return "unavailable" }
+        if value > 0 && value < 0.01 { return "<0.01%" }
+        return String(format: value < 1 ? "%.2f%%" : "%.1f%%", value)
+    }
+
     public static func latestLine(_ series: [StatsNodeSeries]) -> String {
-        series.compactMap { s in s.points.last.map { "\(s.node) \(Int($0.percent.rounded()))%" } }.joined(separator: " · ")
+        guard let line = series.first, series.count == 1 else { return "Mac ━   Pods ┄   ·   \(series.count) nodes ›" }
+        return "━ Mac \(share(line.latestHost))   ┄ Pods \(share(line.latestPods))  ›"
+    }
+
+    public static func pressureLine(_ line: StatsNodeSeries) -> String {
+        let pressure = line.pressure == "True" ? "High" : line.pressure == "False" ? "Normal" : "Unknown"
+        return "Node memory pressure · \(pressure)"
+    }
+
+    public static func details(_ line: StatsNodeSeries, chart: StatsChart) -> String {
+        func amount(_ value: Double) -> String {
+            chart == .cpu ? "\(MetricsDisplay.cores(value)) cores" : String(format: "%.2f GiB", value / 1_073_741_824)
+        }
+        func reading(_ percent: Double?) -> String {
+            guard let percent else { return "unavailable" }
+            return "\(share(percent))  (\(amount(line.allocatable * percent / 100)))"
+        }
+        var text = "\(StatusDisplay.clip(line.node)) · \(amount(line.allocatable)) allocatable"
+        text += "\nWhole Mac   \(reading(line.latestHost))\nRunning pods   \(reading(line.latestPods))"
+        if chart == .memory {
+            text += "\n" + pressureLine(line)
+        }
+        return text
     }
 
     /// Bytes as gigabytes, for a chart's axis.

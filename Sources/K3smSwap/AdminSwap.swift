@@ -32,8 +32,9 @@ public struct AdminSwapLocations: Equatable, Sendable {
     /// Root's record of the highest release it has installed
     /// (`AppSwapRoot.floorRecord`): owned by `owner`, mode 0600.
     public let floorRecord: String
-    /// The owner the work and previous directories, and every copy before it
-    /// takes the target's owner, must have: root.
+    /// The uid that must own the work and previous directories and the floor
+    /// record, and that every copy is chowned to before it is verified: root
+    /// (0) in the shipped locations.
     public let owner: uid_t
     public let group: gid_t
 

@@ -22,7 +22,7 @@ import Testing
 struct DoubleClickOpensRowDetail {
     @Test("every tab's row kind resolves to its detail, its log, or nothing", arguments: [
         (ConsoleRow.pod("default/web-0"), RowActivation.detail(.pod("default/web-0"))),
-        (.node("studio"), .detail(.node("studio"))),
+        (.node("summit"), .detail(.node("summit"))),
         (.image("library/nginx:1.27"), .detail(.image("library/nginx:1.27"))),
         (.build(InspectorDetails.engineRow), .detail(.build(InspectorDetails.engineRow))),
         (.build("b-42"), .detail(.build("b-42"))),

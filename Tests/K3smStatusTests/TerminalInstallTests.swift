@@ -44,7 +44,7 @@ struct TerminalInstallTests {
     /// The root shell the token is piped to: it stores, installs, removes.
     static let rootShell = #"umask 077; trap "rm -f /var/root/k3sm-join-token" EXIT; trap "exit 130" INT TERM HUP; cat > /var/root/k3sm-join-token; "$1" install --agent --server "$2" --token-file /var/root/k3sm-join-token"#
     static func joinLine(cli: String) -> String {
-        #"printf '%s\n' "$token" | sudo sh -c '"# + rootShell + #"' sh "# + cli + " studio.local"
+        #"printf '%s\n' "$token" | sudo sh -c '"# + rootShell + #"' sh "# + cli + " server.local"
     }
     /// `TerminalScript.echo`, for the golden.
     static func echoed(_ text: String) -> String {
@@ -126,11 +126,11 @@ struct TerminalInstallTests {
             #expect(start.terminalButton == "Install in Terminal")
             #expect(start.terminalScript == TerminalScript.install(version: Self.v017, payload: payload))
             #expect(start.terminalCommand == TerminalScript.installCommand(version: Self.v017, payload: payload))
-            let join = FirstRunFlow.review(path: .join, server: "studio.local:9345", serverArgument: "studio.local",
+            let join = FirstRunFlow.review(path: .join, server: "server.local:9345", serverArgument: "server.local",
                                            developerBuild: true, payload: Self.v017, payloadCLI: payload)
             #expect(join.installButton == nil)
             #expect(join.terminalButton == "Install in Terminal")
-            #expect(join.terminalScript == TerminalScript.join(serverArgument: "studio.local", payload: payload, version: Self.v017))
+            #expect(join.terminalScript == TerminalScript.join(serverArgument: "server.local", payload: payload, version: Self.v017))
             #expect(join.terminalScript?.contains("K10") == false)
         }
         // A development 0.0.0 is no release: nothing pins it, and the review names none.
@@ -139,7 +139,7 @@ struct TerminalInstallTests {
         #expect(!devStart.lines.contains { $0.contains("0.0.0") })
         // A signed build keeps the administrator step and opens no Terminal.
         for path in FirstRunPath.allCases {
-            let signed = FirstRunFlow.review(path: path, server: "studio.local:9345", serverArgument: "studio.local",
+            let signed = FirstRunFlow.review(path: path, server: "server.local:9345", serverArgument: "server.local",
                                              developerBuild: false, payload: Self.v017, payloadCLI: Self.payload)
             #expect(signed.installButton != nil && signed.terminalButton == nil && signed.terminalScript == nil)
             #expect(signed.terminalCommand == nil)
@@ -163,9 +163,9 @@ struct TerminalInstallTests {
 
             """
         }
-        let joinLocal = TerminalScript.join(serverArgument: "studio.local", payload: Self.payload, version: Self.v017)
+        let joinLocal = TerminalScript.join(serverArgument: "server.local", payload: Self.payload, version: Self.v017)
         #expect(joinLocal == "#!/bin/sh\n" + Self.joinPrologue + "\n" + tokenSteps(payloadCLI))
-        let joinDownload = TerminalScript.join(serverArgument: "studio.local", payload: nil, version: Self.v017)
+        let joinDownload = TerminalScript.join(serverArgument: "server.local", payload: nil, version: Self.v017)
         #expect(joinDownload == """
             #!/bin/sh
             \(Self.joinPrologue)
@@ -174,7 +174,7 @@ struct TerminalInstallTests {
             printf '%s\\n' 'Running: tar -xzf k3sm_0.1.7_darwin_arm64.tar.gz'
             tar -xzf k3sm_0.1.7_darwin_arm64.tar.gz
             """ + "\n" + tokenSteps("./k3sm"))
-        let joinDev = TerminalScript.join(serverArgument: "studio.local", payload: nil, version: Self.dev)
+        let joinDev = TerminalScript.join(serverArgument: "server.local", payload: nil, version: Self.dev)
         #expect(joinDev?.contains("K3SM_INSTALL_VERSION") == false)
         #expect(joinDev?.contains("tar -xzf k3sm_*_darwin_arm64.tar.gz") == true)
         for script in [joinLocal, joinDownload, joinDev] {
@@ -189,11 +189,11 @@ struct TerminalInstallTests {
             #expect(script?.contains("install\n") == false && script?.contains("k3sm' install\n") == false)
         }
         // The paste-into-Terminal form has the same one-shot shape, the token read with read -rs.
-        #expect(TerminalScript.joinCommands(serverArgument: "studio.local", payload: Self.payload, version: Self.v017) == [
+        #expect(TerminalScript.joinCommands(serverArgument: "server.local", payload: Self.payload, version: Self.v017) == [
             "printf 'Join token: '; read -rs token; echo",
             Self.joinLine(cli: payloadCLI) + "; unset token",
         ])
-        #expect(FirstRunFlow.review(path: .join, server: "studio.local:9345", serverArgument: "studio.local",
+        #expect(FirstRunFlow.review(path: .join, server: "server.local:9345", serverArgument: "server.local",
                                     developerBuild: true, payload: Self.v017).terminalCommand?.contains("read -rs token") == true)
         // A host outside the address grammar builds no script at all.
         #expect(TerminalScript.join(serverArgument: "a.local; rm -rf /", payload: nil, version: nil) == nil)

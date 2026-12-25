@@ -13,7 +13,7 @@
     "generation": 1,
     "labels": {
      "topology.kubernetes.io/region": "k3sm",
-     "topology.kubernetes.io/zone": "k3sm-studio"
+     "topology.kubernetes.io/zone": "k3sm-summit"
     },
     "name": "bench-vm",
     "namespace": "default",
@@ -52,7 +52,7 @@
     ],
     "dnsPolicy": "ClusterFirst",
     "enableServiceLinks": true,
-    "nodeName": "k3sm-studio",
+    "nodeName": "k3sm-summit",
     "nodeSelector": {
      "k3sm.io/virtualization": "true",
      "kubernetes.io/os": "darwin"
@@ -200,7 +200,7 @@
      "app": "hello-http",
      "pod-template-hash": "6bcddf6f77",
      "topology.kubernetes.io/region": "k3sm",
-     "topology.kubernetes.io/zone": "k3sm-studio"
+     "topology.kubernetes.io/zone": "k3sm-summit"
     },
     "name": "hello-http-6bcddf6f77-sz8n8",
     "namespace": "default",
@@ -268,7 +268,7 @@
     ],
     "dnsPolicy": "ClusterFirst",
     "enableServiceLinks": true,
-    "nodeName": "k3sm-studio",
+    "nodeName": "k3sm-summit",
     "nodeSelector": {
      "kubernetes.io/os": "darwin"
     },
@@ -420,7 +420,7 @@
     "generation": 1,
     "labels": {
      "topology.kubernetes.io/region": "k3sm",
-     "topology.kubernetes.io/zone": "k3sm-studio"
+     "topology.kubernetes.io/zone": "k3sm-summit"
     },
     "name": "hello-native",
     "namespace": "default",
@@ -459,7 +459,7 @@
     ],
     "dnsPolicy": "ClusterFirst",
     "enableServiceLinks": true,
-    "nodeName": "k3sm-studio",
+    "nodeName": "k3sm-summit",
     "nodeSelector": {
      "kubernetes.io/os": "darwin"
     },
